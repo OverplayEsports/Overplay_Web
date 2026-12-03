@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -15,8 +15,6 @@ import {
   Loader2,
   Trophy,
   Sparkles,
-  HelpCircle,
-  Image as ImageIcon,
   Mail,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -26,6 +24,10 @@ import {
   TournamentRole,
   CompetitiveRank,
   OVERWATCH_RANKS,
+  TournamentFormConfig,
+  TournamentFormQuestion,
+  CustomQuestionAnswer,
+  DEFAULT_TOURNAMENT_FORM_CONFIG,
 } from "../../types/tournament";
 
 interface TournamentRegistrationModalProps {
@@ -35,13 +37,37 @@ interface TournamentRegistrationModalProps {
   tournamentId?: string;
 }
 
+const ROLE_META: {
+  role: TournamentRole;
+  icon: typeof Shield;
+  color: string;
+  border: string;
+}[] = [
+  { role: "Tanque", icon: Shield, color: "text-blue-400", border: "border-blue-500/50" },
+  { role: "DPS", icon: Swords, color: "text-red-400", border: "border-red-500/50" },
+  { role: "Support", icon: Heart, color: "text-emerald-400", border: "border-emerald-500/50" },
+  { role: "Todos los Roles", icon: Shuffle, color: "text-amber-400", border: "border-amber-500/50" },
+];
+
+type CustomAnswerDraft = {
+  value?: string;
+  roles?: TournamentRole[];
+  rank?: CompetitiveRank;
+  ranksByRole?: Partial<Record<"Tanque" | "DPS" | "Support", CompetitiveRank>>;
+};
+
 export function TournamentRegistrationModal({
   isOpen,
   onClose,
   tournamentName = "Overplay Tourney 4",
   tournamentId = "tourney-4",
 }: TournamentRegistrationModalProps) {
-  // Form State
+  // Dynamic form config from Supabase
+  const [formConfig, setFormConfig] = useState<TournamentFormConfig>(
+    DEFAULT_TOURNAMENT_FORM_CONFIG
+  );
+
+  // Core Form State
   const [isCaptain, setIsCaptain] = useState<boolean>(false);
   const [battleNetId, setBattleNetId] = useState("");
   const [discordId, setDiscordId] = useState("");
@@ -53,9 +79,14 @@ export function TournamentRegistrationModal({
   const [draftName, setDraftName] = useState("");
   const [favoriteHero, setFavoriteHero] = useState("");
 
+  // Custom requirements answers state
+  const [customAnswersMap, setCustomAnswersMap] = useState<Record<string, CustomAnswerDraft>>({});
+
   // Files state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [filePreviews, setFilePreviews] = useState<{ name: string; url: string; isPdf: boolean }[]>([]);
+  const [filePreviews, setFilePreviews] = useState<{ name: string; url: string; isPdf: boolean }[]>(
+    []
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Status state
@@ -70,6 +101,49 @@ export function TournamentRegistrationModal({
     draftName: string;
     email: string;
   } | null>(null);
+
+  // Load latest form config from Supabase whenever modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    let alive = true;
+    supabase
+      .from("team_groups")
+      .select("description")
+      .eq("id", "config_tournament_form")
+      .single()
+      .then(({ data, error }) => {
+        if (!alive || error || !data?.description) return;
+        try {
+          const parsed = JSON.parse(data.description);
+          if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+            setFormConfig({
+              badge: parsed.badge || DEFAULT_TOURNAMENT_FORM_CONFIG.badge,
+              title: parsed.title || DEFAULT_TOURNAMENT_FORM_CONFIG.title,
+              subtitle: parsed.subtitle || DEFAULT_TOURNAMENT_FORM_CONFIG.subtitle,
+              submitButtonText:
+                parsed.submitButtonText || DEFAULT_TOURNAMENT_FORM_CONFIG.submitButtonText,
+              questions: parsed.questions,
+              updatedAt: parsed.updatedAt,
+            });
+          }
+        } catch (err) {
+          console.warn("[TournamentRegistrationModal] Error parseando config_tournament_form:", err);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isOpen]);
+
+  const updateCustomAnswer = (questionId: string, patch: Partial<CustomAnswerDraft>) => {
+    setCustomAnswersMap((prev) => ({
+      ...prev,
+      [questionId]: {
+        ...(prev[questionId] || {}),
+        ...patch,
+      },
+    }));
+  };
 
   // File handling
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +164,6 @@ export function TournamentRegistrationModal({
     const updated = [...selectedFiles, ...validFiles].slice(0, 5);
     setSelectedFiles(updated);
 
-    // Create previews
     const previews = updated.map((file) => ({
       name: file.name,
       url: file.type.startsWith("image/") ? URL.createObjectURL(file) : "",
@@ -114,36 +187,105 @@ export function TournamentRegistrationModal({
     setFilePreviews(previews);
   };
 
+  const activeQuestions = formConfig.questions.filter((q) => q.enabled);
+
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
 
-    // Validations
-    if (!battleNetId.trim()) {
-      setErrorMessage("Por favor ingresa tu ID de Battle.net (incluye el #, ej: Jugador#12345).");
-      return;
+    // Dynamic validation for all enabled questions
+    for (const q of activeQuestions) {
+      if (q.systemKey === "battleNetId" && q.required) {
+        if (!battleNetId.trim()) {
+          setErrorMessage(
+            "Por favor ingresa tu ID de Battle.net (incluye el #, ej: Jugador#12345)."
+          );
+          return;
+        }
+        if (!battleNetId.includes("#")) {
+          setErrorMessage("Tu ID de Battle.net debe incluir el '#' (ejemplo: MiNick#1234).");
+          return;
+        }
+      } else if (q.systemKey === "discordId" && q.required && !discordId.trim()) {
+        setErrorMessage("Por favor ingresa tu usuario o ID de Discord.");
+        return;
+      } else if (q.systemKey === "email" && q.required && (!email.trim() || !email.includes("@"))) {
+        setErrorMessage(
+          "Por favor ingresa un correo electrónico válido para enviarte el comprobante de inscripción."
+        );
+        return;
+      } else if (q.systemKey === "draftName" && q.required && !draftName.trim()) {
+        setErrorMessage("Por favor dinos cómo quieres que se te vea en el Draft (Tu nombre/apodo).");
+        return;
+      } else if (q.systemKey === "favoriteHero" && q.required && !favoriteHero.trim()) {
+        setErrorMessage("Por favor escribe tu héroe favorito de Overwatch.");
+        return;
+      } else if (q.systemKey === "careerFiles" && q.required && selectedFiles.length === 0) {
+        setErrorMessage("Por favor sube al menos un archivo o captura de tu Perfil de Carrera.");
+        return;
+      } else if (!q.systemKey && q.required) {
+        const draft = customAnswersMap[q.id] || {};
+        const needsText =
+          q.type === "text" ||
+          q.type === "textarea" ||
+          q.type === "email" ||
+          q.type === "select" ||
+          q.type === "yes_no";
+        if (needsText && (!draft.value || !draft.value.trim())) {
+          setErrorMessage(`Por favor responde el requisito obligatorio: "${q.label}".`);
+          return;
+        }
+        if ((q.type === "roles" || q.includeRoles) && (!draft.roles || draft.roles.length === 0)) {
+          setErrorMessage(`Por favor selecciona al menos un rol en: "${q.label}".`);
+          return;
+        }
+        if (q.type === "ranks" || q.includeRanks) {
+          if (q.rankMode === "single") {
+            if (!draft.rank) {
+              setErrorMessage(`Por favor selecciona tu rango en: "${q.label}".`);
+              return;
+            }
+          } else {
+            const targetRoles =
+              q.rankRoles && q.rankRoles.length > 0
+                ? q.rankRoles
+                : (["Tanque", "DPS", "Support"] as ("Tanque" | "DPS" | "Support")[]);
+            const missingRole = targetRoles.find((r) => !draft.ranksByRole?.[r]);
+            if (missingRole) {
+              setErrorMessage(
+                `Por favor selecciona el rango de ${missingRole} en: "${q.label}".`
+              );
+              return;
+            }
+          }
+        }
+      }
     }
-    if (!battleNetId.includes("#")) {
-      setErrorMessage("Tu ID de Battle.net debe incluir el '#' (ejemplo: MiNick#1234).");
-      return;
-    }
-    if (!discordId.trim()) {
-      setErrorMessage("Por favor ingresa tu usuario o ID de Discord.");
-      return;
-    }
-    if (!email.trim() || !email.includes("@")) {
-      setErrorMessage("Por favor ingresa un correo electrónico válido para enviarte el comprobante de inscripción.");
-      return;
-    }
-    if (!draftName.trim()) {
-      setErrorMessage("Por favor dinos cómo quieres que se te vea en el Draft (Tu nombre/apodo).");
-      return;
-    }
-    if (!favoriteHero.trim()) {
-      setErrorMessage("Por favor escribe tu héroe favorito de Overwatch.");
-      return;
-    }
+
+    // Build structured custom answers array
+    const customAnswers: CustomQuestionAnswer[] = activeQuestions
+      .filter((q) => !q.systemKey)
+      .map((q) => {
+        const draft = customAnswersMap[q.id] || {};
+        return {
+          questionId: q.id,
+          label: q.label,
+          ...(draft.value?.trim() ? { value: draft.value.trim() } : {}),
+          ...(draft.roles && draft.roles.length > 0 ? { roles: draft.roles } : {}),
+          ...(draft.rank ? { rank: draft.rank } : {}),
+          ...(draft.ranksByRole && Object.keys(draft.ranksByRole).length > 0
+            ? { ranksByRole: draft.ranksByRole }
+            : {}),
+        };
+      })
+      .filter(
+        (ans) =>
+          ans.value ||
+          (ans.roles && ans.roles.length > 0) ||
+          ans.rank ||
+          (ans.ranksByRole && Object.keys(ans.ranksByRole).length > 0)
+      );
 
     setIsSubmitting(true);
 
@@ -179,7 +321,7 @@ export function TournamentRegistrationModal({
         favorite_hero: favoriteHero.trim(),
         career_file_urls: uploadedUrls,
         status: "pending",
-        admin_notes: "",
+        admin_notes: customAnswers.length > 0 ? JSON.stringify({ customAnswers }) : "",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -196,7 +338,7 @@ export function TournamentRegistrationModal({
         );
       }
 
-      // 3. Enviar confirmación por correo al jugador y respaldo al staff (overplaypage@gmail.com)
+      // 3. Enviar confirmación por correo al jugador y respaldo al staff
       setUploadProgressText("Enviando comprobante por correo electrónico...");
       try {
         await sendTournamentConfirmationEmail({
@@ -214,6 +356,7 @@ export function TournamentRegistrationModal({
           draftName: draftName.trim(),
           favoriteHero: favoriteHero.trim(),
           careerFileUrls: uploadedUrls,
+          customAnswers,
           status: "pending",
         });
       } catch (mailErr) {
@@ -250,7 +393,651 @@ export function TournamentRegistrationModal({
     setEmail("");
     setDraftName("");
     setFavoriteHero("");
+    setCustomAnswersMap({});
     onClose();
+  };
+
+  const renderQuestionBlock = (q: TournamentFormQuestion) => {
+    // 1. CAPTAIN
+    if (q.systemKey === "isCaptain") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Crown className="h-4 w-4 text-amber-400" />
+            <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+              {q.label}{" "}
+              {q.badgeText && (
+                <span className="text-amber-400/90 font-normal">{q.badgeText}</span>
+              )}
+            </label>
+          </div>
+          {q.description && <p className="mt-1 text-xs text-white/50">{q.description}</p>}
+
+          <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setIsCaptain(true)}
+              className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all sm:text-sm sm:p-3.5 cursor-pointer ${
+                isCaptain
+                  ? "border-amber-500 bg-amber-500/15 text-amber-300 shadow-lg shadow-amber-500/10"
+                  : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
+              }`}
+            >
+              <Crown className={`h-4 w-4 ${isCaptain ? "text-amber-400" : "text-white/40"}`} />
+              <span>{q.yesLabel || "SÍ, QUIERO SER CAPITÁN"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsCaptain(false)}
+              className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all sm:text-sm sm:p-3.5 cursor-pointer ${
+                !isCaptain
+                  ? "border-orange-500 bg-orange-500/15 text-orange-300 shadow-lg shadow-orange-500/10"
+                  : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
+              }`}
+            >
+              <span>{q.noLabel || "NO, SOLO JUGADOR"}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // 2. BATTLENET
+    if (q.systemKey === "battleNetId") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label} {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && <p className="mt-1 text-xs text-white/60">{q.description}</p>}
+          <div className="mt-3 relative">
+            <input
+              type="text"
+              required={q.required}
+              placeholder={q.placeholder || "Ej: Jugador#12345"}
+              value={battleNetId}
+              onChange={(e) => setBattleNetId(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // 3. DISCORD
+    if (q.systemKey === "discordId") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label} {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && <p className="mt-1 text-xs text-white/60">{q.description}</p>}
+          <div className="mt-3 relative">
+            <input
+              type="text"
+              required={q.required}
+              placeholder={q.placeholder || "Ej: mi_usuario o usuario#1234"}
+              value={discordId}
+              onChange={(e) => setDiscordId(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-indigo-200 placeholder-white/25 transition-all focus:border-indigo-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // 4. EMAIL
+    if (q.systemKey === "email") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Mail className="h-4 w-4 text-orange-400" />
+            <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+              {q.label} {q.required && <span className="text-orange-400">*</span>}
+            </label>
+          </div>
+          {q.description && <p className="mt-1 text-xs text-white/60">{q.description}</p>}
+          <div className="mt-3 relative">
+            <input
+              type="email"
+              required={q.required}
+              placeholder={q.placeholder || "ejemplo@correo.com"}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // 5. PREFERRED ROLE
+    if (q.systemKey === "preferredRole") {
+      const enabledRoles =
+        q.roleOptions && q.roleOptions.length > 0
+          ? ROLE_META.filter((m) => q.roleOptions!.includes(m.role))
+          : ROLE_META;
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label} {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && <p className="mt-1 text-xs text-white/60">{q.description}</p>}
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {enabledRoles.map((item) => {
+              const Icon = item.icon;
+              const isSelected = preferredRole === item.role;
+              return (
+                <button
+                  key={item.role}
+                  type="button"
+                  onClick={() => setPreferredRole(item.role)}
+                  className={`relative flex flex-col items-center justify-center gap-2 rounded-xl border p-3.5 text-center transition-all cursor-pointer ${
+                    isSelected
+                      ? `bg-white/10 ${item.border} shadow-lg shadow-white/5`
+                      : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  <div
+                    className={`absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full border ${
+                      isSelected
+                        ? "border-orange-500 bg-orange-500"
+                        : "border-white/30 bg-transparent"
+                    }`}
+                  >
+                    {isSelected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
+                  </div>
+                  <Icon className={`h-6 w-6 ${isSelected ? item.color : "text-white/40"}`} />
+                  <span className={`text-xs font-bold ${isSelected ? "text-white" : "text-white/70"}`}>
+                    {item.role}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // 6. CORE RANKS
+    if (q.systemKey === "ranks") {
+      const visibleRanks = OVERWATCH_RANKS.filter(
+        (r) => !q.allowedRanks || q.allowedRanks.length === 0 || q.allowedRanks.includes(r.id)
+      );
+      const rolesToAsk =
+        q.rankRoles && q.rankRoles.length > 0
+          ? q.rankRoles
+          : (["Tanque", "DPS", "Support"] as ("Tanque" | "DPS" | "Support")[]);
+
+      const rankConfigMap = {
+        Tanque: {
+          value: rankTank,
+          setter: setRankTank,
+          icon: Shield,
+          textColor: "text-blue-400",
+          badgeCls: "bg-blue-500/10 border-blue-500/20",
+          activeCls: "border-blue-500 bg-blue-500/20 text-white shadow-sm shadow-blue-500/20",
+        },
+        DPS: {
+          value: rankDps,
+          setter: setRankDps,
+          icon: Swords,
+          textColor: "text-red-400",
+          badgeCls: "bg-red-500/10 border-red-500/20",
+          activeCls: "border-red-500 bg-red-500/20 text-white shadow-sm shadow-red-500/20",
+        },
+        Support: {
+          value: rankSupport,
+          setter: setRankSupport,
+          icon: Heart,
+          textColor: "text-emerald-400",
+          badgeCls: "bg-emerald-500/10 border-emerald-500/20",
+          activeCls: "border-emerald-500 bg-emerald-500/20 text-white shadow-sm shadow-emerald-500/20",
+        },
+      };
+
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-amber-400" />
+            <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+              {q.label} {q.required && <span className="text-orange-400">*</span>}
+            </label>
+          </div>
+          {q.description && <p className="mt-1 text-xs text-white/60">{q.description}</p>}
+
+          <div className="mt-4 space-y-4">
+            {rolesToAsk.map((roleKey) => {
+              const cfg = rankConfigMap[roleKey];
+              const Icon = cfg.icon;
+              return (
+                <div key={roleKey} className="rounded-lg border border-white/5 bg-black/30 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className={`flex items-center gap-1.5 text-xs font-bold ${cfg.textColor}`}>
+                      <Icon className="h-3.5 w-3.5" /> ¿Qué rango eres en {roleKey.toUpperCase()}?
+                    </span>
+                    <span
+                      className={`text-xs font-semibold text-white/80 border px-2 py-0.5 rounded ${cfg.badgeCls}`}
+                    >
+                      {cfg.value}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap gap-1 sm:gap-1.5">
+                    {visibleRanks.map((rank) => (
+                      <button
+                        key={`${roleKey}-${rank.id}`}
+                        type="button"
+                        onClick={() => cfg.setter(rank.id)}
+                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all cursor-pointer ${
+                          cfg.value === rank.id
+                            ? cfg.activeCls
+                            : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        {rank.image ? (
+                          <img
+                            src={rank.image}
+                            alt={rank.name}
+                            className="h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain"
+                          />
+                        ) : null}
+                        <span>{rank.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // 7. CAREER FILES
+    if (q.systemKey === "careerFiles") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Upload className="h-4 w-4 text-orange-400" />
+            <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+              {q.label} {q.required && <span className="text-orange-400">*</span>}
+            </label>
+          </div>
+          {q.description && (
+            <p className="mt-1 text-xs text-white/60 leading-relaxed">{q.description}</p>
+          )}
+
+          <div className="mt-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,application/pdf"
+              onChange={handleFileChange}
+              className="hidden"
+              id="career-file-input"
+            />
+
+            <label
+              htmlFor="career-file-input"
+              className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/15 bg-black/30 p-5 text-center transition-all hover:border-orange-500/50 hover:bg-orange-500/[0.02]"
+            >
+              <Upload className="h-7 w-7 text-orange-400/80 mb-2" />
+              <span className="text-xs font-bold text-white sm:text-sm">
+                Haz clic aquí para seleccionar capturas o PDF
+              </span>
+              <span className="mt-1 text-[11px] text-white/40">
+                PNG, JPG, WEBP o PDF (Máximo 5 archivos) • Se guardarán en Cloudflare R2
+              </span>
+            </label>
+
+            {filePreviews.length > 0 && (
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {filePreviews.map((preview, i) => (
+                  <div
+                    key={i}
+                    className="group relative overflow-hidden rounded-lg border border-white/10 bg-black/40 p-1.5"
+                  >
+                    {preview.isPdf ? (
+                      <div className="flex h-20 w-full flex-col items-center justify-center rounded bg-red-950/30 text-red-400">
+                        <FileText className="h-6 w-6" />
+                        <span className="mt-1 max-w-[90%] truncate text-[10px] text-white/70">
+                          {preview.name}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="relative h-20 w-full overflow-hidden rounded">
+                        <img
+                          src={preview.url}
+                          alt={preview.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => removeFile(i)}
+                      className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white opacity-90 transition-opacity hover:opacity-100"
+                      title="Eliminar archivo"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // 8. DRAFT NAME
+    if (q.systemKey === "draftName") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label} {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && <p className="mt-1 text-xs text-white/50">{q.description}</p>}
+          <input
+            type="text"
+            required={q.required}
+            placeholder={q.placeholder || "Ej: KillerWolf"}
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            className="mt-2.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          />
+        </div>
+      );
+    }
+
+    // 9. FAVORITE HERO
+    if (q.systemKey === "favoriteHero") {
+      return (
+        <div key={q.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label} {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && <p className="mt-1 text-xs text-white/50">{q.description}</p>}
+          <input
+            type="text"
+            required={q.required}
+            placeholder={q.placeholder || "Ej: Reinhardt, Ana, Tracer..."}
+            value={favoriteHero}
+            onChange={(e) => setFavoriteHero(e.target.value)}
+            className="mt-2.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          />
+        </div>
+      );
+    }
+
+    // CUSTOM REQUIREMENT / EXTRA QUESTION
+    const draft = customAnswersMap[q.id] || {};
+    const showRoles = q.type === "roles" || q.includeRoles;
+    const showRanks = q.type === "ranks" || q.includeRanks;
+    const enabledRoles =
+      q.roleOptions && q.roleOptions.length > 0
+        ? ROLE_META.filter((m) => q.roleOptions!.includes(m.role))
+        : ROLE_META.slice(0, 3);
+    const visibleRanks = OVERWATCH_RANKS.filter(
+      (r) => !q.allowedRanks || q.allowedRanks.length === 0 || q.allowedRanks.includes(r.id)
+    );
+    const rankRoles =
+      q.rankRoles && q.rankRoles.length > 0
+        ? q.rankRoles
+        : (["Tanque", "DPS", "Support"] as ("Tanque" | "DPS" | "Support")[]);
+
+    const toggleCustomRole = (role: TournamentRole) => {
+      const current = draft.roles || [];
+      if (q.allowMultipleRoles) {
+        const exists = current.includes(role);
+        updateCustomAnswer(q.id, {
+          roles: exists ? current.filter((r) => r !== role) : [...current, role],
+        });
+      } else {
+        updateCustomAnswer(q.id, { roles: [role] });
+      }
+    };
+
+    return (
+      <div
+        key={q.id}
+        className="rounded-xl border border-amber-500/20 bg-white/[0.02] p-4.5 sm:p-5 space-y-3"
+      >
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
+            {q.label}{" "}
+            {q.badgeText && (
+              <span className="text-amber-400/90 font-normal normal-case">{q.badgeText}</span>
+            )}{" "}
+            {q.required && <span className="text-orange-400">*</span>}
+          </label>
+          {q.description && (
+            <p className="mt-1 text-xs text-white/60 leading-relaxed">{q.description}</p>
+          )}
+        </div>
+
+        {(q.type === "text" || q.type === "email") && (
+          <input
+            type={q.type}
+            required={q.required}
+            placeholder={q.placeholder || "Escribe tu respuesta..."}
+            value={draft.value || ""}
+            onChange={(e) => updateCustomAnswer(q.id, { value: e.target.value })}
+            className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          />
+        )}
+
+        {q.type === "textarea" && (
+          <textarea
+            rows={3}
+            required={q.required}
+            placeholder={q.placeholder || "Escribe tu respuesta..."}
+            value={draft.value || ""}
+            onChange={(e) => updateCustomAnswer(q.id, { value: e.target.value })}
+            className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
+          />
+        )}
+
+        {q.type === "yes_no" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[q.yesLabel || "SÍ", q.noLabel || "NO"].map((optLabel, idx) => {
+              const isSelected = draft.value === optLabel;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => updateCustomAnswer(q.id, { value: optLabel })}
+                  className={`rounded-xl border p-3 text-xs font-bold transition-all sm:text-sm cursor-pointer ${
+                    isSelected
+                      ? idx === 0
+                        ? "border-amber-500 bg-amber-500/15 text-amber-300"
+                        : "border-orange-500 bg-orange-500/15 text-orange-300"
+                      : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {optLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {q.type === "select" && (
+          <div className="flex flex-wrap gap-2">
+            {(q.options || []).map((opt, idx) => {
+              const isSelected = draft.value === opt;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => updateCustomAnswer(q.id, { value: opt })}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                    isSelected
+                      ? "border-orange-500 bg-orange-500/20 text-white"
+                      : "border-white/10 bg-white/5 text-white/70 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {showRoles && enabledRoles.length > 0 && (
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50 block">
+              {q.allowMultipleRoles
+                ? "Selecciona los roles aplicables:"
+                : "Selecciona tu rol:"}
+            </span>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {enabledRoles.map((item) => {
+                const Icon = item.icon;
+                const isSelected = (draft.roles || []).includes(item.role);
+                return (
+                  <button
+                    key={item.role}
+                    type="button"
+                    onClick={() => toggleCustomRole(item.role)}
+                    className={`relative flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-center transition-all cursor-pointer ${
+                      isSelected
+                        ? `bg-white/10 ${item.border} shadow-lg shadow-white/5`
+                        : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 ${isSelected ? item.color : "text-white/40"}`} />
+                    <span className={`text-xs font-bold ${isSelected ? "text-white" : "text-white/70"}`}>
+                      {item.role}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {showRanks && (
+          <div className="space-y-3">
+            {q.rankMode === "single" ? (
+              <div className="rounded-lg border border-white/5 bg-black/30 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                    <Trophy className="h-3.5 w-3.5" /> Selecciona tu rango
+                  </span>
+                  {draft.rank && (
+                    <span className="text-xs font-semibold text-white/80 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
+                      {draft.rank}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleRanks.map((rank) => (
+                    <button
+                      key={`${q.id}-${rank.id}`}
+                      type="button"
+                      onClick={() => updateCustomAnswer(q.id, { rank: rank.id })}
+                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all cursor-pointer ${
+                        draft.rank === rank.id
+                          ? "border-amber-500 bg-amber-500/20 text-white"
+                          : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      {rank.image && (
+                        <img src={rank.image} alt={rank.name} className="h-3.5 w-3.5 object-contain" />
+                      )}
+                      <span>{rank.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              rankRoles.map((roleKey) => {
+                const currentVal = draft.ranksByRole?.[roleKey];
+                const colorClass =
+                  roleKey === "Tanque"
+                    ? "text-blue-400"
+                    : roleKey === "DPS"
+                    ? "text-red-400"
+                    : "text-emerald-400";
+                const activeCls =
+                  roleKey === "Tanque"
+                    ? "border-blue-500 bg-blue-500/20 text-white"
+                    : roleKey === "DPS"
+                    ? "border-red-500 bg-red-500/20 text-white"
+                    : "border-emerald-500 bg-emerald-500/20 text-white";
+
+                return (
+                  <div key={roleKey} className="rounded-lg border border-white/5 bg-black/30 p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`text-xs font-bold ${colorClass}`}>
+                        Rango en {roleKey.toUpperCase()}
+                      </span>
+                      {currentVal && (
+                        <span className="text-xs font-semibold text-white/80 bg-white/10 px-2 py-0.5 rounded">
+                          {currentVal}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {visibleRanks.map((rank) => (
+                        <button
+                          key={`${q.id}-${roleKey}-${rank.id}`}
+                          type="button"
+                          onClick={() =>
+                            updateCustomAnswer(q.id, {
+                              ranksByRole: {
+                                ...(draft.ranksByRole || {}),
+                                [roleKey]: rank.id,
+                              },
+                            })
+                          }
+                          className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all cursor-pointer ${
+                            currentVal === rank.id
+                              ? activeCls
+                              : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
+                          }`}
+                        >
+                          {rank.image && (
+                            <img
+                              src={rank.image}
+                              alt={rank.name}
+                              className="h-3.5 w-3.5 object-contain"
+                            />
+                          )}
+                          <span>{rank.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {q.includeTextInput && (
+          <div>
+            {q.textInputLabel && (
+              <span className="text-[11px] font-semibold text-white/60 block mb-1">
+                {q.textInputLabel}
+              </span>
+            )}
+            <input
+              type="text"
+              placeholder={q.textInputPlaceholder || "Escribe aquí..."}
+              value={draft.value || ""}
+              onChange={(e) => updateCustomAnswer(q.id, { value: e.target.value })}
+              className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+        )}
+      </div>
+    );
   };
 
   if (!isOpen) return null;
@@ -281,7 +1068,7 @@ export function TournamentRegistrationModal({
           {/* Botón Cerrar */}
           <button
             onClick={handleResetAndClose}
-            className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+            className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
             aria-label="Cerrar modal"
           >
             <X className="h-5 w-5" />
@@ -303,7 +1090,8 @@ export function TournamentRegistrationModal({
               </h2>
 
               <p className="mx-auto mt-3 max-w-lg text-sm text-white/70 sm:text-base">
-                Tu solicitud ha sido guardada con éxito. Hemos enviado una copia de respaldo a tu correo electrónico registrado y a nuestro equipo de moderación.
+                Tu solicitud ha sido guardada con éxito. Hemos enviado una copia de respaldo a tu
+                correo electrónico registrado y a nuestro equipo de moderación.
               </p>
 
               {submittedData && (
@@ -331,29 +1119,27 @@ export function TournamentRegistrationModal({
                 <button
                   type="button"
                   onClick={handleResetAndClose}
-                  className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-8 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-105 hover:from-orange-600 hover:to-amber-600"
+                  className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-8 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-105 hover:from-orange-600 hover:to-amber-600 cursor-pointer"
                 >
                   Entendido y Volver
                 </button>
               </div>
             </div>
           ) : (
-            /* Formulario Completo */
+            /* Formulario Dinámico Completo */
             <form onSubmit={handleSubmit} className="max-h-[88vh] overflow-y-auto p-4 sm:p-6 md:p-8">
               {/* Cabecera */}
               <div className="border-b border-white/10 pb-5 pr-8">
                 <div className="flex items-center gap-2">
                   <span className="flex h-2 w-2 rounded-full bg-orange-400 animate-ping" />
                   <span className="text-xs font-bold uppercase tracking-widest text-orange-400">
-                    Inscripción Oficial
+                    {formConfig.badge}
                   </span>
                 </div>
                 <h2 className="mt-1 text-2xl font-black tracking-tight text-white sm:text-3xl">
-                  Formulario de Registro al Torneo
+                  {formConfig.title}
                 </h2>
-                <p className="mt-1.5 text-xs sm:text-sm text-white/60">
-                  Rellena los siguientes campos con la información de tu cuenta. Te enviaremos un comprobante automático a tu correo electrónico.
-                </p>
+                <p className="mt-1.5 text-xs sm:text-sm text-white/60">{formConfig.subtitle}</p>
               </div>
 
               {/* Mensaje de Error */}
@@ -368,391 +1154,7 @@ export function TournamentRegistrationModal({
               )}
 
               <div className="mt-6 space-y-6">
-                {/* 1. ¿QUIERES SER CAPITÁN EN EL TORNEO? */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <Crown className="h-4 w-4 text-amber-400" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                      ¿Quieres ser Capitán en el Torneo?{" "}
-                      <span className="text-amber-400/90 font-normal">(Cupos limitados)</span>
-                    </label>
-                  </div>
-                  <p className="mt-1 text-xs text-white/50">
-                    Los capitanes participarán en el draft en vivo para seleccionar a sus compañeros de equipo.
-                  </p>
-
-                  <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsCaptain(true)}
-                      className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all sm:text-sm sm:p-3.5 ${
-                        isCaptain
-                          ? "border-amber-500 bg-amber-500/15 text-amber-300 shadow-lg shadow-amber-500/10"
-                          : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
-                      }`}
-                    >
-                      <Crown className={`h-4 w-4 ${isCaptain ? "text-amber-400" : "text-white/40"}`} />
-                      <span>SÍ, QUIERO SER CAPITÁN</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsCaptain(false)}
-                      className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all sm:text-sm sm:p-3.5 ${
-                        !isCaptain
-                          ? "border-orange-500 bg-orange-500/15 text-orange-300 shadow-lg shadow-orange-500/10"
-                          : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
-                      }`}
-                    >
-                      <span>NO, SOLO JUGADOR</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. ID DE BATTLENET */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                    Déjanos aquí tu ID de Battle.net <span className="text-orange-400">*</span>
-                  </label>
-                  <p className="mt-1 text-xs text-white/60">
-                    Te llegará una solicitud de parte de Overplay para que aceptes.{" "}
-                    <span className="text-orange-300 font-semibold">No te olvides de añadir el #</span>. Nuestro BattleTag oficial es:{" "}
-                    <span className="font-mono font-bold text-amber-400">OVERPLAY#11220</span>
-                  </p>
-
-                  <div className="mt-3 relative">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej: Jugador#12345"
-                      value={battleNetId}
-                      onChange={(e) => setBattleNetId(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                    />
-                  </div>
-                </div>
-
-                {/* 3. ID DE DISCORD */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                    Déjanos tu ID de Discord <span className="text-orange-400">*</span>
-                  </label>
-                  <p className="mt-1 text-xs text-white/60">
-                    Tienes que aceptar la solicitud para que te informemos si fuiste aceptado o no en el torneo además de preguntarte algunas cosas más si es necesario.
-                  </p>
-
-                  <div className="mt-3 relative">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej: mi_usuario o usuario#1234"
-                      value={discordId}
-                      onChange={(e) => setDiscordId(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-indigo-200 placeholder-white/25 transition-all focus:border-indigo-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                    />
-                  </div>
-                </div>
-
-                {/* 4. CORREO ELECTRÓNICO (RESPALDO / COMPROBANTE) */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-orange-400" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                      Correo Electrónico de Contacto <span className="text-orange-400">*</span>
-                    </label>
-                  </div>
-                  <p className="mt-1 text-xs text-white/60">
-                    Te enviaremos automáticamente una copia y comprobante con todos los datos que registres en este formulario.
-                  </p>
-
-                  <div className="mt-3 relative">
-                    <input
-                      type="email"
-                      required
-                      placeholder="ejemplo@correo.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 font-mono text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                    />
-                  </div>
-                </div>
-
-                {/* 5. ¿QUÉ ROL VAS A JUGAR? */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                    ¿Qué rol vas a jugar? <span className="text-orange-400">*</span>
-                  </label>
-                  <p className="mt-1 text-xs text-white/60">
-                    En caso de que coloques <span className="text-amber-300 font-semibold">"Todos los Roles"</span>, nosotros asignaremos tu rol según las necesidades del bracket.
-                  </p>
-
-                  <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {[
-                      { role: "Tanque" as TournamentRole, icon: Shield, color: "text-blue-400", border: "border-blue-500/50" },
-                      { role: "DPS" as TournamentRole, icon: Swords, color: "text-red-400", border: "border-red-500/50" },
-                      { role: "Support" as TournamentRole, icon: Heart, color: "text-emerald-400", border: "border-emerald-500/50" },
-                      { role: "Todos los Roles" as TournamentRole, icon: Shuffle, color: "text-amber-400", border: "border-amber-500/50" },
-                    ].map((item) => {
-                      const Icon = item.icon;
-                      const isSelected = preferredRole === item.role;
-                      return (
-                        <button
-                          key={item.role}
-                          type="button"
-                          onClick={() => setPreferredRole(item.role)}
-                          className={`relative flex flex-col items-center justify-center gap-2 rounded-xl border p-3.5 text-center transition-all ${
-                            isSelected
-                              ? `bg-white/10 ${item.border} shadow-lg shadow-white/5`
-                              : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/20 hover:text-white"
-                          }`}
-                        >
-                          {/* Circulito indicador */}
-                          <div
-                            className={`absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full border ${
-                              isSelected
-                                ? "border-orange-500 bg-orange-500"
-                                : "border-white/30 bg-transparent"
-                            }`}
-                          >
-                            {isSelected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
-                          </div>
-
-                          <Icon className={`h-6 w-6 ${isSelected ? item.color : "text-white/40"}`} />
-                          <span className={`text-xs font-bold ${isSelected ? "text-white" : "text-white/70"}`}>
-                            {item.role}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 5, 6, 7. RANGOS EN TANQUE, DPS Y SUPPORT */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-amber-400" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                      Rangos Competitivos por Rol <span className="text-orange-400">*</span>
-                    </label>
-                  </div>
-                  <p className="mt-1 text-xs text-white/60">
-                    Marca la medalla del rango actual más alto que posees en cada uno de los 3 roles.
-                  </p>
-
-                  <div className="mt-4 space-y-4">
-                    {/* RANGO TANQUE */}
-                    <div className="rounded-lg border border-white/5 bg-black/30 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-blue-400">
-                          <Shield className="h-3.5 w-3.5" /> ¿Qué rango eres en TANQUE?
-                        </span>
-                        <span className="text-xs font-semibold text-white/80 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded">
-                          {rankTank}
-                        </span>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap gap-1 sm:gap-1.5">
-                        {OVERWATCH_RANKS.map((rank) => (
-                          <button
-                            key={`tank-${rank.id}`}
-                            type="button"
-                            onClick={() => setRankTank(rank.id)}
-                            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all ${
-                              rankTank === rank.id
-                                ? "border-blue-500 bg-blue-500/20 text-white shadow-sm shadow-blue-500/20"
-                                : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
-                            }`}
-                          >
-                            {rank.image ? (
-                              <img src={rank.image} alt={rank.name} className="h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain" />
-                            ) : null}
-                            <span>{rank.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* RANGO DPS */}
-                    <div className="rounded-lg border border-white/5 bg-black/30 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-red-400">
-                          <Swords className="h-3.5 w-3.5" /> ¿Qué rango eres en DPS?
-                        </span>
-                        <span className="text-xs font-semibold text-white/80 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded">
-                          {rankDps}
-                        </span>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap gap-1 sm:gap-1.5">
-                        {OVERWATCH_RANKS.map((rank) => (
-                          <button
-                            key={`dps-${rank.id}`}
-                            type="button"
-                            onClick={() => setRankDps(rank.id)}
-                            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all ${
-                              rankDps === rank.id
-                                ? "border-red-500 bg-red-500/20 text-white shadow-sm shadow-red-500/20"
-                                : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
-                            }`}
-                          >
-                            {rank.image ? (
-                              <img src={rank.image} alt={rank.name} className="h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain" />
-                            ) : null}
-                            <span>{rank.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* RANGO SUPPORT */}
-                    <div className="rounded-lg border border-white/5 bg-black/30 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                          <Heart className="h-3.5 w-3.5" /> ¿Qué rango eres en SUPPORT?
-                        </span>
-                        <span className="text-xs font-semibold text-white/80 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                          {rankSupport}
-                        </span>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap gap-1 sm:gap-1.5">
-                        {OVERWATCH_RANKS.map((rank) => (
-                          <button
-                            key={`support-${rank.id}`}
-                            type="button"
-                            onClick={() => setRankSupport(rank.id)}
-                            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs font-medium transition-all ${
-                              rankSupport === rank.id
-                                ? "border-emerald-500 bg-emerald-500/20 text-white shadow-sm shadow-emerald-500/20"
-                                : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
-                            }`}
-                          >
-                            {rank.image ? (
-                              <img src={rank.image} alt={rank.name} className="h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain" />
-                            ) : null}
-                            <span>{rank.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 8. PERFIL DE CARRERA (PDF O HASTA 5 IMÁGENES) */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <Upload className="h-4 w-4 text-orange-400" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                      Deja aquí tu Perfil de Carrera
-                    </label>
-                  </div>
-                  <p className="mt-1 text-xs text-white/60 leading-relaxed">
-                    Mostrando tu total de horas y las tres últimas temporadas competitivas (en caso de no tener rango antes tienes que sacar el rango competitivo y mostrarnos igualmente las otras temporadas previas para certificar que no tenías rango).{" "}
-                    <span className="text-amber-300 font-semibold">Puedes subir formato PDF o hasta 5 imágenes de capturas.</span>
-                  </p>
-
-                  <div className="mt-3">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      multiple
-                      accept="image/*,application/pdf"
-                      onChange={handleFileChange}
-                      className="hidden"
-                      id="career-file-input"
-                    />
-
-                    <label
-                      htmlFor="career-file-input"
-                      className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/15 bg-black/30 p-5 text-center transition-all hover:border-orange-500/50 hover:bg-orange-500/[0.02]"
-                    >
-                      <Upload className="h-7 w-7 text-orange-400/80 mb-2" />
-                      <span className="text-xs font-bold text-white sm:text-sm">
-                        Haz clic aquí para seleccionar capturas o PDF
-                      </span>
-                      <span className="mt-1 text-[11px] text-white/40">
-                        PNG, JPG, WEBP o PDF (Máximo 5 archivos) • Se guardarán en Cloudflare R2
-                      </span>
-                    </label>
-
-                    {/* Previsualización de archivos subidos */}
-                    {filePreviews.length > 0 && (
-                      <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        {filePreviews.map((preview, i) => (
-                          <div
-                            key={i}
-                            className="group relative overflow-hidden rounded-lg border border-white/10 bg-black/40 p-1.5"
-                          >
-                            {preview.isPdf ? (
-                              <div className="flex h-20 w-full flex-col items-center justify-center rounded bg-red-950/30 text-red-400">
-                                <FileText className="h-6 w-6" />
-                                <span className="mt-1 max-w-[90%] truncate text-[10px] text-white/70">
-                                  {preview.name}
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="relative h-20 w-full overflow-hidden rounded">
-                                <img
-                                  src={preview.url}
-                                  alt={preview.name}
-                                  className="h-full w-full object-cover"
-                                />
-                              </div>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => removeFile(i)}
-                              className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white opacity-90 transition-opacity hover:opacity-100"
-                              title="Eliminar archivo"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 9. NOMBRE PARA DRAFT Y HÉROE FAVORITO */}
-                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4.5 sm:p-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                        Nombre para el Draft <span className="text-orange-400">*</span>
-                      </label>
-                      <p className="mt-1 text-xs text-white/50">
-                        Cómo quieres que se te vea en la transmisión y tablas.
-                      </p>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej: KillerWolf"
-                        value={draftName}
-                        onChange={(e) => setDraftName(e.target.value)}
-                        className="mt-2.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white/90 sm:text-sm">
-                        Héroe Favorito <span className="text-orange-400">*</span>
-                      </label>
-                      <p className="mt-1 text-xs text-white/50">
-                        No es necesario que sea el que más sepas jugar.
-                      </p>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej: Reinhardt, Ana, Tracer..."
-                        value={favoriteHero}
-                        onChange={(e) => setFavoriteHero(e.target.value)}
-                        className="mt-2.5 w-full rounded-xl border border-white/15 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-white/25 transition-all focus:border-orange-500 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                      />
-                    </div>
-                  </div>
-                </div>
+                {activeQuestions.map((q) => renderQuestionBlock(q))}
               </div>
 
               {/* Botón de Enviar */}
@@ -773,7 +1175,7 @@ export function TournamentRegistrationModal({
                     type="button"
                     onClick={handleResetAndClose}
                     disabled={isSubmitting}
-                    className="w-1/2 sm:w-auto rounded-xl border border-white/10 px-5 py-3 text-xs font-semibold text-white/70 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50"
+                    className="w-1/2 sm:w-auto rounded-xl border border-white/10 px-5 py-3 text-xs font-semibold text-white/70 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50 cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -791,7 +1193,7 @@ export function TournamentRegistrationModal({
                     ) : (
                       <>
                         <Sparkles className="h-4 w-4" />
-                        <span>Enviar Inscripción</span>
+                        <span>{formConfig.submitButtonText}</span>
                       </>
                     )}
                   </button>

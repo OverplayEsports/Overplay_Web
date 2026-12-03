@@ -146,6 +146,42 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
             </td>
           </tr>
 
+          <!-- Respuestas a Requisitos Adicionales -->
+          ${
+            data.customAnswers && data.customAnswers.length > 0
+              ? `
+          <tr>
+            <td style="padding: 0 28px 24px 28px;">
+              <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #fbbf24; margin-bottom: 10px;">
+                Requisitos Adicionales Declarados:
+              </div>
+              <table role="presentation" width="100%" style="background-color: rgba(255, 255, 255, 0.02); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 12px; padding: 12px;">
+                ${data.customAnswers
+                  .map((ans) => {
+                    const parts: string[] = [];
+                    if (ans.value) parts.push(ans.value);
+                    if (ans.roles && ans.roles.length > 0) parts.push(`Roles: ${ans.roles.join(", ")}`);
+                    if (ans.rank) parts.push(`Rango: ${ans.rank}`);
+                    if (ans.ranksByRole && Object.keys(ans.ranksByRole).length > 0) {
+                      parts.push(
+                        Object.entries(ans.ranksByRole)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join(" · ")
+                      );
+                    }
+                    return `<tr>
+                      <td style="padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.55);">${ans.label}</td>
+                      <td style="padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; font-weight: 700; color: #ffffff; text-align: right;">${parts.join(" | ")}</td>
+                    </tr>`;
+                  })
+                  .join("")}
+              </table>
+            </td>
+          </tr>
+          `
+              : ""
+          }
+
           <!-- Próximos Pasos (Solo para el jugador) -->
           ${
             !isStaffCopy
