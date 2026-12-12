@@ -21,6 +21,10 @@ import { supabase } from "../../lib/supabase";
 import { uploadMultipleFilesToR2 } from "../../lib/r2";
 import { sendTournamentConfirmationEmail } from "../../lib/email";
 import {
+  MAX_UPLOAD_FILE_SIZE_BYTES,
+  MAX_UPLOAD_TOTAL_SIZE_BYTES,
+} from "../../utils/security";
+import {
   TournamentRole,
   CompetitiveRank,
   OVERWATCH_RANKS,
@@ -145,19 +149,33 @@ export function TournamentRegistrationModal({
     }));
   };
 
-  // File handling
+  // File handling with strict type & size validation (max 5MB/file, 15MB total)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const incomingFiles = Array.from(e.target.files);
+    setErrorMessage("");
 
     const validFiles: File[] = [];
+    let currentTotalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+
     for (const f of incomingFiles) {
       const isImg = f.type.startsWith("image/");
       const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
-      if (isImg || isPdf) {
-        if (validFiles.length + selectedFiles.length < 5) {
-          validFiles.push(f);
-        }
+      if (!isImg && !isPdf) {
+        setErrorMessage(`El archivo "${f.name}" no es una imagen o PDF válido.`);
+        continue;
+      }
+      if (f.size > MAX_UPLOAD_FILE_SIZE_BYTES) {
+        setErrorMessage(`El archivo "${f.name}" supera el límite de 5 MB por archivo.`);
+        continue;
+      }
+      if (currentTotalSize + f.size > MAX_UPLOAD_TOTAL_SIZE_BYTES) {
+        setErrorMessage("El peso total de los archivos adjuntos no puede superar los 15 MB.");
+        break;
+      }
+      if (validFiles.length + selectedFiles.length < 5) {
+        validFiles.push(f);
+        currentTotalSize += f.size;
       }
     }
 

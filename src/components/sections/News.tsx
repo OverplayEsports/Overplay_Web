@@ -15,6 +15,7 @@ import {
 import { SectionHeading } from "../ui/SectionHeading";
 import { Reveal } from "../ui/Reveal";
 import { cn } from "../../utils/cn";
+import { sanitizeHtml } from "../../utils/security";
 
 type Filter = NewsCategory | "todas";
 
@@ -35,6 +36,14 @@ export function FormattedContent({ content }: { content: string }) {
           "[&_p]:leading-relaxed [&_p]:text-white/80 [&_p]:my-3",
           "[&_blockquote]:my-6 [&_blockquote]:rounded-2xl [&_blockquote]:border-l-4 [&_blockquote]:border-orange-500 [&_blockquote]:bg-orange-500/10 [&_blockquote]:p-4 [&_blockquote]:font-display [&_blockquote]:text-sm [&_blockquote]:sm:text-base [&_blockquote]:italic [&_blockquote]:text-orange-200",
           "[&_figure]:my-6 [&_figure]:overflow-hidden [&_figure]:rounded-2xl [&_figure]:border [&_figure]:border-white/10",
+          "[&_figure:has(iframe)]:mx-auto [&_figure:has(iframe)]:w-full [&_figure:has(iframe)]:max-w-3xl [&_figure:has(iframe)]:bg-black",
+          "[&_figure:has(video)]:mx-auto [&_figure:has(video)]:w-full [&_figure:has(video)]:max-w-3xl [&_figure:has(video)]:bg-black",
+          "[&_.wp-block-embed__wrapper]:w-full",
+          "[&_iframe]:mx-auto [&_iframe]:block [&_iframe]:w-full [&_iframe]:max-w-3xl [&_iframe]:aspect-video [&_iframe]:h-auto [&_iframe]:border-0",
+          "[&_figure_iframe]:max-w-none [&_figure_iframe]:rounded-none",
+          "[&_p_iframe]:rounded-2xl [&_p_iframe]:border [&_p_iframe]:border-white/10",
+          "[&_video]:mx-auto [&_video]:block [&_video]:w-full [&_video]:max-w-3xl [&_video]:h-auto [&_video]:rounded-2xl",
+          "[&_figure_video]:max-w-none [&_figure_video]:rounded-none",
           "[&_img]:w-full [&_img]:max-h-[500px] [&_img]:object-cover [&_img]:rounded-xl",
           "[&_figcaption]:p-2.5 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:text-white/40 [&_figcaption]:bg-black/40",
           "[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_li]:text-white/75",
@@ -43,7 +52,7 @@ export function FormattedContent({ content }: { content: string }) {
           "[&_strong]:text-white [&_strong]:font-bold",
           "[&_em]:text-orange-200"
         )}
-        dangerouslySetInnerHTML={{ __html: content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     );
   }

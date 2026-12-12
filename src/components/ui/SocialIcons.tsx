@@ -1,6 +1,7 @@
 import type { ReactElement, SVGProps } from "react";
 import type { SocialPlatform } from "../../data/site";
 import { cn } from "../../utils/cn";
+import { sanitizeUrl } from "../../utils/security";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -88,13 +89,15 @@ export function SocialButton({
     youtube: "YouTube",
     discord: "Discord",
   };
+  const safeHref = sanitizeUrl(href);
+
   return (
     <a
-      href={href || "#"}
+      href={safeHref}
       target={target}
       rel={rel}
       onClick={(e) => {
-        if (!href || href === "#") {
+        if (!safeHref || safeHref === "#") {
           e.preventDefault();
         }
       }}

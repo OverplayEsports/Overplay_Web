@@ -1,5 +1,6 @@
 import emailjs from "@emailjs/browser";
 import { TournamentRegistrationData, OVERWATCH_RANKS } from "../types/tournament";
+import { escapeHtml } from "../utils/security";
 
 const EMAILJS_SERVICE_ID =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
@@ -30,6 +31,17 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
   const dpsImg = getRankImgUrl(data.rankDps);
   const supportImg = getRankImgUrl(data.rankSupport);
 
+  const safeTournamentName = escapeHtml(data.tournamentName);
+  const safeDraftName = escapeHtml(data.draftName);
+  const safeBattleNetId = escapeHtml(data.battleNetId);
+  const safeDiscordId = escapeHtml(data.discordId);
+  const safeEmail = escapeHtml(data.email);
+  const safePreferredRole = escapeHtml(data.preferredRole);
+  const safeFavoriteHero = escapeHtml(data.favoriteHero);
+  const safeRankTank = escapeHtml(data.rankTank);
+  const safeRankDps = escapeHtml(data.rankDps);
+  const safeRankSupport = escapeHtml(data.rankSupport);
+
   return `
 <!DOCTYPE html>
 <html lang="es">
@@ -58,13 +70,13 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
                 ${isStaffCopy ? "⚡ NUEVA INSCRIPCIÓN RECIBIDA (STAFF)" : "COMPROBANTE OFICIAL DE INSCRIPCIÓN"}
               </div>
               <h1 style="margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; color: #ffffff; text-transform: uppercase;">
-                ${data.tournamentName}
+                ${safeTournamentName}
               </h1>
               <p style="margin: 8px 0 0 0; font-size: 14px; color: rgba(255, 255, 255, 0.65); line-height: 1.5;">
                 ${
                   isStaffCopy
-                    ? `Se ha recibido un nuevo registro de <strong>${data.draftName}</strong>.`
-                    : `¡Hola <strong>${data.draftName}</strong>! Tu solicitud de inscripción ha sido registrada con éxito.`
+                    ? `Se ha recibido un nuevo registro de <strong>${safeDraftName}</strong>.`
+                    : `¡Hola <strong>${safeDraftName}</strong>! Tu solicitud de inscripción ha sido registrada con éxito.`
                 }
               </p>
             </td>
@@ -87,27 +99,27 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
               <table role="presentation" width="100%" style="background-color: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
                 <tr>
                   <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.5);">Nombre en Draft:</td>
-                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-weight: 700; color: #fdba74; text-align: right;">${data.draftName}</td>
+                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-weight: 700; color: #fdba74; text-align: right;">${safeDraftName}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.5);">Battle.net Tag:</td>
-                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; font-weight: 700; color: #fbbf24; text-align: right;">${data.battleNetId}</td>
+                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; font-weight: 700; color: #fbbf24; text-align: right;">${safeBattleNetId}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.5);">Discord ID:</td>
-                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; font-weight: 700; color: #a5b4fc; text-align: right;">${data.discordId}</td>
+                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; font-weight: 700; color: #a5b4fc; text-align: right;">${safeDiscordId}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.5);">Correo de Contacto:</td>
-                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; color: #ffffff; text-align: right;">${data.email}</td>
+                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-family: monospace; color: #ffffff; text-align: right;">${safeEmail}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.5);">Rol Preferido:</td>
-                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-weight: 700; color: #38bdf8; text-align: right;">${data.preferredRole}</td>
+                  <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; font-weight: 700; color: #38bdf8; text-align: right;">${safePreferredRole}</td>
                 </tr>
                 <tr>
                   <td style="padding: 8px 12px; font-size: 12px; color: rgba(255, 255, 255, 0.5);">Héroe Favorito:</td>
-                  <td style="padding: 8px 12px; font-size: 13px; font-weight: 700; color: #f472b6; text-align: right;">${data.favoriteHero}</td>
+                  <td style="padding: 8px 12px; font-size: 13px; font-weight: 700; color: #f472b6; text-align: right;">${safeFavoriteHero}</td>
                 </tr>
               </table>
             </td>
@@ -124,22 +136,22 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
                   <!-- Tanque -->
                   <td width="32%" style="background-color: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 10px; padding: 10px; text-align: center;">
                     <div style="font-size: 10px; font-weight: 800; color: #60a5fa; text-transform: uppercase;">TANQUE</div>
-                    ${tankImg ? `<img src="${tankImg}" alt="${data.rankTank}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
-                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${data.rankTank}</div>
+                    ${tankImg ? `<img src="${tankImg}" alt="${safeRankTank}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
+                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${safeRankTank}</div>
                   </td>
                   <td width="2%"></td>
                   <!-- DPS -->
                   <td width="32%" style="background-color: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 10px; text-align: center;">
                     <div style="font-size: 10px; font-weight: 800; color: #f87171; text-transform: uppercase;">DPS</div>
-                    ${dpsImg ? `<img src="${dpsImg}" alt="${data.rankDps}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
-                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${data.rankDps}</div>
+                    ${dpsImg ? `<img src="${dpsImg}" alt="${safeRankDps}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
+                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${safeRankDps}</div>
                   </td>
                   <td width="2%"></td>
                   <!-- Support -->
                   <td width="32%" style="background-color: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 10px; padding: 10px; text-align: center;">
                     <div style="font-size: 10px; font-weight: 800; color: #34d399; text-transform: uppercase;">SUPPORT</div>
-                    ${supportImg ? `<img src="${supportImg}" alt="${data.rankSupport}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
-                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${data.rankSupport}</div>
+                    ${supportImg ? `<img src="${supportImg}" alt="${safeRankSupport}" width="32" height="32" style="display: block; margin: 6px auto;" />` : ""}
+                    <div style="font-size: 11px; font-weight: 700; color: #ffffff;">${safeRankSupport}</div>
                   </td>
                 </tr>
               </table>
@@ -159,18 +171,18 @@ export function generateRegistrationEmailHtml(data: TournamentRegistrationData, 
                 ${data.customAnswers
                   .map((ans) => {
                     const parts: string[] = [];
-                    if (ans.value) parts.push(ans.value);
-                    if (ans.roles && ans.roles.length > 0) parts.push(`Roles: ${ans.roles.join(", ")}`);
-                    if (ans.rank) parts.push(`Rango: ${ans.rank}`);
+                    if (ans.value) parts.push(escapeHtml(ans.value));
+                    if (ans.roles && ans.roles.length > 0) parts.push(`Roles: ${escapeHtml(ans.roles.join(", "))}`);
+                    if (ans.rank) parts.push(`Rango: ${escapeHtml(ans.rank)}`);
                     if (ans.ranksByRole && Object.keys(ans.ranksByRole).length > 0) {
                       parts.push(
                         Object.entries(ans.ranksByRole)
-                          .map(([k, v]) => `${k}: ${v}`)
+                          .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
                           .join(" · ")
                       );
                     }
                     return `<tr>
-                      <td style="padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.55);">${ans.label}</td>
+                      <td style="padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; color: rgba(255, 255, 255, 0.55);">${escapeHtml(ans.label)}</td>
                       <td style="padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; font-weight: 700; color: #ffffff; text-align: right;">${parts.join(" | ")}</td>
                     </tr>`;
                   })
@@ -261,8 +273,15 @@ export async function sendTournamentConfirmationEmail(
       html_content: generateRegistrationEmailHtml(data, false),
     };
 
-    // Envío oficial vía SDK de EmailJS
-    await emailjs.send(serviceId, templateId, templateParams, publicKey);
+    // Envío oficial vía SDK de EmailJS con protección anti-bots y rate-limit integrada
+    await emailjs.send(serviceId, templateId, templateParams, {
+      publicKey,
+      blockHeadless: true,
+      limitRate: {
+        id: "overplay-tournament-registration",
+        throttle: 15000, // Máx. 1 correo cada 15 segundos por navegador
+      },
+    });
     console.log("Correo enviado exitosamente a través de EmailJS / Gmail.");
 
     return { success: true };
