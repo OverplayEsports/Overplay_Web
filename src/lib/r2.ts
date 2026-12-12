@@ -62,8 +62,17 @@ export async function uploadFileToR2(
       return data.url as string;
     }
     if (error && !DEFAULT_R2_CONFIG.accessKeyId) {
+      let detail = error.message;
+      try {
+        if ((error as any).context) {
+          const errJson = await (error as any).context.json();
+          if (errJson?.error) detail = errJson.error;
+        }
+      } catch {
+        // ignore JSON parse failure
+      }
       throw new Error(
-        error.message || "Error al subir el archivo a través del servidor seguro (r2-upload)."
+        detail || "Error al subir el archivo a través del servidor seguro (r2-upload-y)."
       );
     }
   } catch (edgeErr: any) {

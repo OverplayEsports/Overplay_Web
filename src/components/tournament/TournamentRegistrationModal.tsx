@@ -344,11 +344,9 @@ export function TournamentRegistrationModal({
         updated_at: new Date().toISOString(),
       };
 
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("tournament_registrations")
-        .insert([payload])
-        .select("id")
-        .single();
+        .insert([payload]);
 
       if (error) {
         throw new Error(
@@ -360,7 +358,6 @@ export function TournamentRegistrationModal({
       setUploadProgressText("Enviando comprobante por correo electrónico...");
       try {
         await sendTournamentConfirmationEmail({
-          id: data?.id,
           tournamentId,
           tournamentName,
           email: email.trim().toLowerCase(),
@@ -382,7 +379,6 @@ export function TournamentRegistrationModal({
       }
 
       setSubmittedData({
-        id: data?.id,
         battleNetId: battleNetId.trim(),
         discordId: discordId.trim(),
         draftName: draftName.trim(),
