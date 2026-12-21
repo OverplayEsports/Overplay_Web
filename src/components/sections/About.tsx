@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Palette, ShieldCheck, Sparkles, Trophy, Users, Calendar, Crown, Shield } from "lucide-react";
-import { TEAM_GROUPS, fetchTeamGroups, getCachedTeamGroups, type TeamGroup } from "../../data/team";
+import { ChevronDown, Palette, ShieldCheck, Sparkles, Trophy, Users, Calendar, Crown } from "lucide-react";
+import { fetchTeamGroups, getCachedTeamGroups, type TeamGroup } from "../../data/team";
 import {
-  DEFAULT_PAST_CHAMPIONS,
   fetchPastChampions,
   getCachedPastChampions,
   type PastChampion,

@@ -1,15 +1,12 @@
 import { useState, useEffect } from "react";
 import { Flag, Medal, Shield, ChevronDown } from "lucide-react";
 import {
-  ROSTER,
-  TEAM_EVENTS,
   fetchCompetitiveData,
   getCachedCompetitiveData,
   type Player,
   type TeamEvent,
 } from "../../data/roster";
 import { SectionHeading } from "../ui/SectionHeading";
-import { MonogramAvatar } from "../ui/MonogramAvatar";
 import { SocialButton } from "../ui/SocialIcons";
 import { Reveal, Stagger, StaggerItem } from "../ui/Reveal";
 import { getHeroImageUrl, getLocalHeroImageUrl } from "../../utils/heroImages";

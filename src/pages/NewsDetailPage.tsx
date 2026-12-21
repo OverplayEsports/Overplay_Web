@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   CalendarDays,
@@ -8,7 +7,6 @@ import {
   Share2,
   Check,
   Image as ImageIcon,
-  Sparkles,
   ChevronRight,
   BookOpen,
 } from "lucide-react";
@@ -136,7 +134,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
             <p className="text-sm text-white/60 max-w-md mx-auto mb-6">
               El artículo que buscas no existe, ha sido movido o aún no se ha sincronizado con WordPress.
             </p>
-            <Button as="a" href="#/noticias" size="md">
+            <Button href="#/noticias">
               Explorar otras noticias
             </Button>
           </div>

@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
-import { ArrowUpRight, ChevronDown, Handshake, Plus } from "lucide-react";
+import { ChevronDown, Handshake, Plus } from "lucide-react";
 import { ALLIES, fetchAlliesData, type Ally } from "../../data/allies";
 import { SectionHeading } from "../ui/SectionHeading";
-import { MonogramAvatar } from "../ui/MonogramAvatar";
 import { SocialButton } from "../ui/SocialIcons";
 import { Reveal, Stagger, StaggerItem } from "../ui/Reveal";
 import { cn } from "../../utils/cn";
