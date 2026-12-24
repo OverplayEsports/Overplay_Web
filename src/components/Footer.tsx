@@ -4,9 +4,9 @@ import { Logo } from "./ui/Logo";
 import { SocialButton } from "./ui/SocialIcons";
 
 const TOURNEY_LINKS = [
-  { icon: Trophy, label: "Overplay Tourney 4", href: "#/eventos" },
-  { icon: UserPlus, label: "Inscripción", href: "#/eventos" },
-  { icon: FileText, label: "Reglamento", href: "#/eventos" },
+  { icon: Trophy, label: "Overplay Tourney 4", href: "/eventos" },
+  { icon: UserPlus, label: "Inscripción", href: "/eventos" },
+  { icon: FileText, label: "Reglamento", href: "/reglas" },
 ];
 
 /** Footer premium: marca, navegación, torneo y redes oficiales. */

@@ -195,7 +195,7 @@ export function NewsCard({
       )}
     >
       <a
-        href={`#/noticias/${item.id}`}
+        href={`/noticias/${item.id}`}
         onClick={(e) => {
           if (onSelect) {
             e.preventDefault();
@@ -433,7 +433,7 @@ export function News({
         {showViewMoreButton && (
           <Reveal delay={0.2} className="mt-12 flex justify-center" y={16}>
             <a
-              href="#/noticias"
+              href="/noticias"
               className="group inline-flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.04] px-8 py-4 font-display text-sm font-bold uppercase tracking-wider text-white transition-all duration-300 hover:border-orange-500/50 hover:bg-orange-500/10 hover:shadow-[0_8px_30px_-8px_rgba(249,115,22,0.4)] active:scale-95 cursor-pointer"
             >
               <span>Ver más noticias</span>

@@ -23,11 +23,22 @@ export interface RouteState {
   articleId?: string;
 }
 
-function parseHash(hash: string): RouteState {
-  const clean = hash.replace(/^#\/?/, "").toLowerCase().trim();
-  
-  if (clean.startsWith("noticias/") || clean.startsWith("noticia/")) {
-    const parts = clean.split("/");
+function normalizeRoutePath(raw: string): string {
+  const withoutHash = raw.replace(/^#\/?/, "/");
+  const withLeadingSlash = withoutHash.startsWith("/") ? withoutHash : `/${withoutHash}`;
+  const trimmed = withLeadingSlash.replace(/\/+$/, "");
+  return trimmed || "/";
+}
+
+function parseRoute(pathname: string, hash = ""): RouteState {
+  // Compatibilidad con enlaces antiguos tipo #/eventos o #/noticias/:id
+  const sourcePath = hash.startsWith("#/") ? hash.slice(1) : pathname;
+  const normalized = normalizeRoutePath(sourcePath);
+  const rawSegment = normalized.slice(1);
+  const lower = rawSegment.toLowerCase().trim();
+
+  if (lower.startsWith("noticias/") || lower.startsWith("noticia/")) {
+    const parts = rawSegment.split("/");
     const articleId = parts.slice(1).join("/");
     if (articleId) {
       return { id: "noticia-detalle", articleId };
@@ -35,22 +46,31 @@ function parseHash(hash: string): RouteState {
     return { id: "noticias" };
   }
 
-  if (clean === "nosotros") return { id: "nosotros" };
-  if (clean === "eventos") return { id: "eventos" };
-  if (clean === "reglas" || clean === "reglamento" || clean === "eventos/reglas" || clean === "reglas-torneo") return { id: "reglas" };
-  if (clean === "competitivo") return { id: "competitivo" };
-  if (clean === "noticias" || clean === "noticia") return { id: "noticias" };
-  if (clean === "aliados") return { id: "aliados" };
+  if (lower === "nosotros") return { id: "nosotros" };
+  if (lower === "eventos") return { id: "eventos" };
+  if (
+    lower === "reglas" ||
+    lower === "reglamento" ||
+    lower === "eventos/reglas" ||
+    lower === "reglas-torneo"
+  ) {
+    return { id: "reglas" };
+  }
+  if (lower === "competitivo") return { id: "competitivo" };
+  if (lower === "noticias" || lower === "noticia") return { id: "noticias" };
+  if (lower === "aliados") return { id: "aliados" };
   return { id: "inicio" };
 }
 
 /**
- * Overplay — Aplicación multi-vista:
- * - Home (Inicio): Hero (título 1 línea) + Ticker continuo + Eventos (sin número) + FinalCTA.
- * - Vistas dedicadas e independientes: Sobre Nosotros, Eventos, Competitivo, Noticias, Detalle de Noticia y Aliados.
+ * Overplay — Aplicación multi-vista con URLs limpias (History API):
+ * - Home (Inicio): /
+ * - Vistas dedicadas: /nosotros, /eventos, /reglas, /competitivo, /noticias, /noticias/:id y /aliados.
  */
 export default function App() {
-  const [routeState, setRouteState] = useState<RouteState>(() => parseHash(window.location.hash));
+  const [routeState, setRouteState] = useState<RouteState>(() =>
+    parseRoute(window.location.pathname, window.location.hash)
+  );
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(() => {
     return window.location.hash.toLowerCase().includes("inscripcion");
   });
@@ -61,24 +81,113 @@ export default function App() {
     fetchCompetitiveData().catch(() => {});
     fetchPastChampions().catch(() => {});
 
-    const handleHashChange = () => {
+    // Si alguien entra con un enlace antiguo con #/ (ej: https://overplay.lat/#/ o #/eventos),
+    // lo convertimos automáticamente a URL limpia sin recargar la página.
+    const syncCleanInitialUrl = () => {
+      const { pathname, search, hash } = window.location;
+      if (hash.startsWith("#/")) {
+        const cleanPath = normalizeRoutePath(hash);
+        window.history.replaceState(null, "", `${cleanPath}${search}`);
+      } else if (pathname.length > 1 && pathname.endsWith("/")) {
+        window.history.replaceState(null, "", `${pathname.replace(/\/+$/, "")}${search}${hash}`);
+      } else if (pathname.toLowerCase() === "/inicio") {
+        window.history.replaceState(null, "", `/${search}${hash}`);
+      }
+    };
+
+    const navigateTo = (targetPath: string, replace = false) => {
+      const cleanPath = normalizeRoutePath(targetPath);
+      const current = normalizeRoutePath(window.location.pathname);
+      if (cleanPath !== current || window.location.hash.startsWith("#/")) {
+        if (replace) {
+          window.history.replaceState(null, "", cleanPath);
+        } else {
+          window.history.pushState(null, "", cleanPath);
+        }
+      }
+      setRouteState(parseRoute(cleanPath));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    syncCleanInitialUrl();
+
+    const handlePopState = () => {
       const hash = window.location.hash.toLowerCase();
       if (hash.includes("inscripcion")) {
         setIsRegistrationOpen(true);
       }
-      const newRoute = parseHash(window.location.hash);
-      setRouteState(newRoute);
+      setRouteState(parseRoute(window.location.pathname, window.location.hash));
       window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      if (hash.toLowerCase().includes("inscripcion")) {
+        setIsRegistrationOpen(true);
+        return;
+      }
+      if (hash.startsWith("#/")) {
+        navigateTo(hash, true);
+      }
+    };
+
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest("a");
+      if (!anchor) return;
+      if (anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) {
+        return;
+      }
+
+      const rawHref = anchor.getAttribute("href")?.trim();
+      if (!rawHref || rawHref === "#" || rawHref === "#contenido") return;
+      if (rawHref === "#inscripcion" || rawHref.toLowerCase().includes("inscripcion")) return;
+
+      // Convertir enlaces internos tipo #/eventos a /eventos
+      if (rawHref.startsWith("#/")) {
+        e.preventDefault();
+        navigateTo(rawHref);
+        return;
+      }
+
+      // Ignorar otros anclas internas de la misma página
+      if (rawHref.startsWith("#")) return;
+
+      // Interceptar rutas internas absolutas del mismo origen
+      try {
+        const url = new URL(anchor.href, window.location.origin);
+        if (url.origin !== window.location.origin) return;
+        if (!url.pathname.startsWith("/")) return;
+        e.preventDefault();
+        navigateTo(`${url.pathname}${url.search}`);
+      } catch {
+        // Ignorar URLs inválidas
+      }
     };
 
     const handleOpenRegistrationEvent = () => {
       setIsRegistrationOpen(true);
     };
 
+    window.addEventListener("popstate", handlePopState);
     window.addEventListener("hashchange", handleHashChange);
+    document.addEventListener("click", handleDocumentClick);
     window.addEventListener("open-tournament-registration", handleOpenRegistrationEvent);
     return () => {
+      window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("hashchange", handleHashChange);
+      document.removeEventListener("click", handleDocumentClick);
       window.removeEventListener("open-tournament-registration", handleOpenRegistrationEvent);
     };
   }, []);

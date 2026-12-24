@@ -26,7 +26,7 @@ interface NewsDetailPageProps {
 
 /**
  * Vista completa independiente para leer un artículo de noticia.
- * Se accede mediante la ruta #/noticias/:id (ej. #/noticias/6 o #/noticias/tourney-4-inscripciones).
+ * Se accede mediante la ruta /noticias/:id (ej. /noticias/6 o /noticias/tourney-4-inscripciones).
  */
 export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
   const [allNews, setAllNews] = useState<NewsItem[]>([]);
@@ -91,7 +91,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
         {/* Barra superior de navegación / Breadcrumbs */}
         <div className="flex flex-wrap items-center justify-between gap-4 py-4 mb-4 border-b border-white/10">
           <a
-            href="#/noticias"
+            href="/noticias"
             className="group inline-flex items-center gap-2 font-display text-xs font-bold uppercase tracking-[0.2em] text-orange-400 hover:text-orange-300 transition-colors"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1.5" />
@@ -100,7 +100,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
 
           {article && (
             <div className="flex items-center gap-2 font-display text-xs text-white/40">
-              <a href="#/noticias" className="hover:text-white/70 transition-colors">
+              <a href="/noticias" className="hover:text-white/70 transition-colors">
                 Noticias
               </a>
               <ChevronRight className="h-3.5 w-3.5 text-white/20" />
@@ -134,7 +134,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
             <p className="text-sm text-white/60 max-w-md mx-auto mb-6">
               El artículo que buscas no existe, ha sido movido o aún no se ha sincronizado con WordPress.
             </p>
-            <Button href="#/noticias">
+            <Button href="/noticias">
               Explorar otras noticias
             </Button>
           </div>
@@ -276,7 +276,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
                 </h3>
               </div>
               <a
-                href="#/noticias"
+                href="/noticias"
                 className="hidden sm:inline-flex items-center gap-2 font-display text-xs font-bold uppercase tracking-wider text-white/60 hover:text-orange-400 transition-colors"
               >
                 <span>Ver todas</span>

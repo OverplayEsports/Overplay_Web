@@ -139,7 +139,7 @@ export function Events({ showRules = true, standalone = false }: EventsProps) {
                     {eventData.registerButtonText || "Inscribirse"}
                   </Button>
                   <Button
-                    href={eventData.rulesButtonUrl || "#/reglas"}
+                    href={eventData.rulesButtonUrl || "/reglas"}
                     variant="ghost"
                     ariaLabel={eventData.rulesButtonText || "Ver reglas"}
                   >
@@ -293,7 +293,7 @@ export function Events({ showRules = true, standalone = false }: EventsProps) {
 
                   <div className="shrink-0">
                     <a
-                      href="#/reglas"
+                      href="/reglas"
                       className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 px-8 py-4 font-display text-sm font-bold uppercase tracking-wider text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.5)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_15px_40px_-10px_rgba(249,115,22,0.7)] active:scale-95 cursor-pointer"
                     >
                       <BookOpen className="h-5 w-5 transition-transform duration-300 group-hover:rotate-[-8deg]" />

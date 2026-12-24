@@ -9,12 +9,12 @@ export interface NavLink {
 }
 
 export const NAV_LINKS: NavLink[] = [
-  { id: "inicio", label: "Inicio", href: "#/" },
-  { id: "nosotros", label: "Sobre Nosotros", href: "#/nosotros" },
-  { id: "eventos", label: "Eventos", href: "#/eventos" },
-  { id: "competitivo", label: "Competitivo", href: "#/competitivo" },
-  { id: "noticias", label: "Noticias", href: "#/noticias" },
-  { id: "aliados", label: "Aliados", href: "#/aliados" },
+  { id: "inicio", label: "Inicio", href: "/" },
+  { id: "nosotros", label: "Sobre Nosotros", href: "/nosotros" },
+  { id: "eventos", label: "Eventos", href: "/eventos" },
+  { id: "competitivo", label: "Competitivo", href: "/competitivo" },
+  { id: "noticias", label: "Noticias", href: "/noticias" },
+  { id: "aliados", label: "Aliados", href: "/aliados" },
 ];
 
 export type SocialPlatform = "x" | "twitch" | "instagram" | "youtube" | "discord";
@@ -67,9 +67,9 @@ export const DEFAULT_HERO_DATA: HeroData = {
   tagline: "Donde la competencia comienza.",
   subtitle: "Eventos competitivos, comunidad y talento unidos en un mismo lugar.",
   primaryButtonText: "Ver Overplay Tourney 4",
-  primaryButtonUrl: "#/eventos",
+  primaryButtonUrl: "/eventos",
   secondaryButtonText: "Sobre Nosotros",
-  secondaryButtonUrl: "#/nosotros",
+  secondaryButtonUrl: "/nosotros",
   editionNumber: "04",
   playersCount: "+300",
   communityCount: "+1.2K",

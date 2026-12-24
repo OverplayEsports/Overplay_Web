@@ -15,5 +15,5 @@ export function getHeroImageUrl(heroName: string): string {
  */
 export function getLocalHeroImageUrl(heroName: string): string {
   if (!heroName || typeof heroName !== "string") return "";
-  return `./images/Overwatch/${heroName.trim()}.png`;
+  return `/images/Overwatch/${heroName.trim()}.png`;
 }

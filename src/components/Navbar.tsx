@@ -84,7 +84,7 @@ export function Navbar({ currentRoute }: { currentRoute?: string }) {
         {/* CTA — desktop */}
         <div className="hidden lg:block">
           <a
-            href="#/eventos"
+            href="/eventos"
             className="group/cta inline-flex items-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.16em] text-white shadow-[0_6px_24px_-6px_rgba(249,115,22,0.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_32px_-6px_rgba(249,115,22,0.8)] active:scale-[0.97]"
           >
             <Trophy className="h-3.5 w-3.5 transition-transform duration-300 group-hover/cta:rotate-[-8deg]" />
@@ -147,7 +147,7 @@ export function Navbar({ currentRoute }: { currentRoute?: string }) {
                 className="pt-3"
               >
                 <a
-                  href="#/eventos"
+                  href="/eventos"
                   onClick={() => setOpen(false)}
                   className="flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-4 py-4 font-display text-sm font-bold uppercase tracking-[0.16em] text-white"
                 >

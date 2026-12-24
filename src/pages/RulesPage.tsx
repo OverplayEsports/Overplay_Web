@@ -74,7 +74,7 @@ export function RulesPage() {
         {/* Breadcrumb / Botón de retorno y Botón Descargar Arriba */}
         <Reveal className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <a
-            href="#/eventos"
+            href="/eventos"
             className="group inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white/70 transition-all duration-300 hover:border-orange-400/40 hover:bg-orange-500/10 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />

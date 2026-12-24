@@ -153,13 +153,13 @@ export function Hero() {
 
             <motion.div {...rise(0.5)} className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
               {hero.primaryButtonText && (
-                <Button href={hero.primaryButtonUrl || "#/eventos"} ariaLabel={hero.primaryButtonText}>
+                <Button href={hero.primaryButtonUrl || "/eventos"} ariaLabel={hero.primaryButtonText}>
                   <Swords className="h-4 w-4" />
                   {hero.primaryButtonText}
                 </Button>
               )}
               {hero.secondaryButtonText && (
-                <Button href={hero.secondaryButtonUrl || "#/nosotros"} variant="ghost" ariaLabel={hero.secondaryButtonText}>
+                <Button href={hero.secondaryButtonUrl || "/nosotros"} variant="ghost" ariaLabel={hero.secondaryButtonText}>
                   {hero.secondaryButtonText}
                 </Button>
               )}

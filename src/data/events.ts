@@ -47,7 +47,7 @@ export const DEFAULT_EVENT_DATA: EventData = {
   registerButtonText: "Inscribirse",
   registerButtonUrl: "#inscripcion",
   rulesButtonText: "Ver reglas",
-  rulesButtonUrl: "#/reglas",
+  rulesButtonUrl: "/reglas",
   infoItems: [
     { icon: "Radio", label: "Estado", value: "Inscripciones abiertas" },
     { icon: "CalendarDays", label: "Fecha", value: "21 – 22 Mar 2026" },
