@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Swords, Play, Pause } from "lucide-react";
+import { ChevronDown, Swords, Play, Pause, Volume2, Volume1, VolumeX } from "lucide-react";
 import { Button } from "./ui/Button";
 import { DEFAULT_HERO_DATA, fetchHeroData, type HeroData } from "../data/site";
 import { cn } from "../utils/cn";
@@ -13,17 +13,108 @@ export function Hero() {
   const [hero, setHero] = useState<HeroData>(DEFAULT_HERO_DATA);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [volume, setVolume] = useState(0.4); // 40% por defecto
+  const [lastVolume, setLastVolume] = useState(0.4);
+  const [isMuted, setIsMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const togglePlay = () => {
-    if (!videoRef.current) return;
+    const video = videoRef.current;
+    if (!video) return;
     if (isPlaying) {
-      videoRef.current.pause();
+      video.pause();
       setIsPlaying(false);
     } else {
-      videoRef.current.play();
-      setIsPlaying(true);
+      video.volume = isMuted ? 0 : volume;
+      video.muted = isMuted;
+      video.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
     }
   };
+
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (isMuted || volume === 0) {
+      const nextVolume = lastVolume > 0 ? lastVolume : 0.4;
+      video.muted = false;
+      video.volume = nextVolume;
+      setVolume(nextVolume);
+      setIsMuted(false);
+      setAutoplayBlocked(false);
+      if (video.paused) {
+        video.play().then(() => setIsPlaying(true)).catch(() => {});
+      }
+    } else {
+      setLastVolume(volume);
+      video.muted = true;
+      setIsMuted(true);
+    }
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextVolume = Number(e.target.value) / 100;
+    const video = videoRef.current;
+    setVolume(nextVolume);
+    if (nextVolume > 0) {
+      setLastVolume(nextVolume);
+      setIsMuted(false);
+      setAutoplayBlocked(false);
+      if (video) {
+        video.muted = false;
+        video.volume = nextVolume;
+      }
+    } else {
+      setIsMuted(true);
+      if (video) {
+        video.muted = true;
+        video.volume = 0;
+      }
+    }
+  };
+
+  // Inicializar el video al 40% de volumen e intentar autoplay con sonido.
+  // Si el navegador bloquea el autoplay con audio, hacer fallback a mute para no congelar el video.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !hero.clipVideoUrl) return;
+
+    let cancelled = false;
+    video.volume = 0.4;
+    video.muted = false;
+
+    const tryAutoplay = async () => {
+      try {
+        await video.play();
+        if (!cancelled) {
+          setIsPlaying(true);
+          setIsMuted(false);
+          setVolume(0.4);
+          setAutoplayBlocked(false);
+        }
+      } catch {
+        // Autoplay con audio bloqueado por el navegador: reproducir silenciado y permitir activar a 40%
+        video.muted = true;
+        if (!cancelled) {
+          setIsMuted(true);
+          setAutoplayBlocked(true);
+        }
+        try {
+          await video.play();
+          if (!cancelled) setIsPlaying(true);
+        } catch {
+          if (!cancelled) setIsPlaying(false);
+        }
+      }
+    };
+
+    tryAutoplay();
+    return () => {
+      cancelled = true;
+    };
+  }, [hero.clipVideoUrl]);
+
+  const effectivePercent = isMuted ? 0 : Math.round(volume * 100);
+  const VolumeIcon = isMuted || effectivePercent === 0 ? VolumeX : effectivePercent < 50 ? Volume1 : Volume2;
 
   useEffect(() => {
     let alive = true;
@@ -202,9 +293,7 @@ export function Hero() {
                     ref={videoRef}
                     key={hero.clipVideoUrl}
                     src={hero.clipVideoUrl}
-                    autoPlay
                     loop
-                    muted
                     playsInline
                     className="h-full w-full object-cover"
                   />
@@ -240,10 +329,52 @@ export function Hero() {
                       <Play className="h-6 w-6 fill-current text-orange-400 ml-0.5" />
                     )}
                   </div>
-                  <span className="absolute bottom-3 right-3 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 font-display text-[10px] font-bold uppercase tracking-wider text-white/80 backdrop-blur-md">
+                  <span className="hidden sm:inline-block absolute bottom-3 right-3 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 font-display text-[10px] font-bold uppercase tracking-wider text-white/80 backdrop-blur-md">
                     {isPlaying ? "Clic para pausar" : "Clic para continuar"}
                   </span>
                 </div>
+
+                {/* Controles de audio y barra de volumen (siempre accesibles sin pausar el video) */}
+                {hero.clipVideoUrl && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-xl border border-white/15 bg-black/75 px-2.5 py-1.5 backdrop-blur-md shadow-xl transition-all duration-200 hover:border-orange-400/40"
+                  >
+                    <button
+                      type="button"
+                      onClick={toggleMute}
+                      aria-label={isMuted || effectivePercent === 0 ? "Activar sonido (40%)" : "Silenciar video"}
+                      title={isMuted || effectivePercent === 0 ? `Activar sonido (${Math.round((lastVolume > 0 ? lastVolume : 0.4) * 100)}%)` : "Silenciar"}
+                      className="flex items-center gap-1.5 text-white/90 hover:text-orange-400 transition-colors cursor-pointer"
+                    >
+                      <VolumeIcon className={cn("h-4 w-4 shrink-0", isMuted ? "text-white/60" : "text-orange-400")} />
+                      {isMuted && autoplayBlocked && (
+                        <span className="font-display text-[10px] font-bold uppercase tracking-wider text-orange-300">
+                          Activar
+                        </span>
+                      )}
+                    </button>
+
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={effectivePercent}
+                      onChange={handleVolumeChange}
+                      aria-label="Volumen del video"
+                      className="h-1.5 w-16 sm:w-20 cursor-pointer appearance-none rounded-full bg-white/20 accent-orange-500 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-orange-400 [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(249,115,22,0.8)] [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:hover:scale-125 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-orange-400"
+                      style={{
+                        background: `linear-gradient(to right, rgb(249, 115, 22) 0%, rgb(249, 115, 22) ${effectivePercent}%, rgba(255, 255, 255, 0.2) ${effectivePercent}%, rgba(255, 255, 255, 0.2) 100%)`,
+                      }}
+                    />
+
+                    <span className="w-7 text-right font-display text-[10px] font-bold tabular-nums text-white/80">
+                      {effectivePercent}%
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Casilla para el título desplegada desde el borde inferior del player */}
