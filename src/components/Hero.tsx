@@ -334,12 +334,17 @@ export function Hero() {
                   </span>
                 </div>
 
-                {/* Controles de audio y barra de volumen (siempre accesibles sin pausar el video) */}
+                {/* Controles de audio y barra de volumen (aparecen al pasar el mouse o al pausar, sin pausar el video al usarlos) */}
                 {hero.clipVideoUrl && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-xl border border-white/15 bg-black/75 px-2.5 py-1.5 backdrop-blur-md shadow-xl transition-all duration-200 hover:border-orange-400/40"
+                    className={cn(
+                      "absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-xl border border-white/15 bg-black/75 px-2.5 py-1.5 backdrop-blur-md shadow-xl transition-all duration-300 hover:border-orange-400/40",
+                      isPlaying
+                        ? "opacity-0 pointer-events-none translate-y-1 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 focus-within:opacity-100 focus-within:pointer-events-auto focus-within:translate-y-0"
+                        : "opacity-100 pointer-events-auto translate-y-0"
+                    )}
                   >
                     <button
                       type="button"
