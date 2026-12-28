@@ -33,12 +33,14 @@ export function RulesPage() {
     setDownloading(true);
     try {
       let imgUrl = rules.downloadImageUrl?.trim();
+      let rawCustomName = rules.downloadFileName?.trim();
       if (!imgUrl) {
         // Re-consultar a Supabase en tiempo real
         const fresh = await fetchTournamentRules();
         if (fresh?.downloadImageUrl?.trim()) {
           setRules(fresh);
           imgUrl = fresh.downloadImageUrl.trim();
+          rawCustomName = fresh.downloadFileName?.trim();
         }
       }
 
@@ -49,7 +51,12 @@ export function RulesPage() {
 
       const ext = imgUrl.split(".").pop()?.split("?")[0]?.toLowerCase() || "png";
       const validExt = ["png", "jpg", "jpeg", "webp", "pdf"].includes(ext) ? ext : "png";
-      const filename = `Reglamento-Overplay-2026.${validExt}`;
+      const cleanBaseName = (rawCustomName || "")
+        .replace(/[\\/:*?"<>|]+/g, "-")
+        .replace(/\.(png|jpe?g|webp|pdf)$/i, "")
+        .trim();
+      const baseName = cleanBaseName || "Reglamento-Overplay-2026";
+      const filename = `${baseName}.${validExt}`;
 
       await downloadRulesImageFile(imgUrl, filename);
       setDownloadSuccess(true);

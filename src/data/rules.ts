@@ -14,6 +14,7 @@ export interface RulesData {
   modalTitle: string;
   modalSubtitle: string;
   downloadImageUrl?: string;
+  downloadFileName?: string;
   sections: RuleSection[];
 }
 
@@ -24,6 +25,7 @@ export const TOURNAMENT_RULES: RulesData = {
   modalTitle: "Reglamento Oficial de Competición",
   modalSubtitle: "Normativas, código de conducta, formatos y penalizaciones oficiales de Overplay",
   downloadImageUrl: "",
+  downloadFileName: "Reglamento-Overplay-2026",
   sections: [
     {
       id: "rule-1",
@@ -94,6 +96,10 @@ export async function fetchTournamentRules(): Promise<RulesData> {
       modalTitle: parsed.modalTitle || TOURNAMENT_RULES.modalTitle,
       modalSubtitle: parsed.modalSubtitle || TOURNAMENT_RULES.modalSubtitle,
       downloadImageUrl: parsed.downloadImageUrl || TOURNAMENT_RULES.downloadImageUrl,
+      downloadFileName:
+        typeof parsed.downloadFileName === "string" && parsed.downloadFileName.trim()
+          ? parsed.downloadFileName.trim()
+          : TOURNAMENT_RULES.downloadFileName,
       sections: parsed.sections && parsed.sections.length > 0 ? parsed.sections : TOURNAMENT_RULES.sections,
     };
   } catch (e) {
