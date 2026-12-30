@@ -154,10 +154,21 @@ export default function App() {
       if (!rawHref || rawHref === "#" || rawHref === "#contenido") return;
       if (rawHref === "#inscripcion" || rawHref.toLowerCase().includes("inscripcion")) return;
 
-      // Convertir enlaces internos tipo #/eventos a /eventos
+      // Convertir enlaces internos tipo #/eventos o legados tipo #reglas a rutas limpias
+      const lowerHref = rawHref.toLowerCase();
       if (rawHref.startsWith("#/")) {
         e.preventDefault();
         navigateTo(rawHref);
+        return;
+      }
+      if (
+        lowerHref === "#reglas" ||
+        lowerHref === "#reglamento" ||
+        lowerHref === "#eventos/reglas" ||
+        lowerHref === "#reglas-torneo"
+      ) {
+        e.preventDefault();
+        navigateTo("/reglas");
         return;
       }
 

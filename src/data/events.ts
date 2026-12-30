@@ -84,6 +84,25 @@ export const DEFAULT_EVENT_DATA: EventData = {
   ],
 };
 
+function normalizeRulesButtonUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) return DEFAULT_EVENT_DATA.rulesButtonUrl;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === "#reglas" ||
+    lower === "#/reglas" ||
+    lower === "#reglamento" ||
+    lower === "#/reglamento" ||
+    lower === "#eventos/reglas" ||
+    lower === "#/eventos/reglas" ||
+    lower === "#reglas-torneo" ||
+    lower === "#/reglas-torneo"
+  ) {
+    return "/reglas";
+  }
+  return trimmed;
+}
+
 /**
  * Obtiene la configuración del evento en tiempo real desde Supabase.
  * Si falla o no existe, devuelve DEFAULT_EVENT_DATA como fallback.
@@ -111,7 +130,7 @@ export async function fetchEventData(): Promise<EventData> {
           registerButtonText: parsed.registerButtonText || parsed.registerButton?.text || DEFAULT_EVENT_DATA.registerButtonText,
           registerButtonUrl: parsed.registerButtonUrl || parsed.registerButton?.url || DEFAULT_EVENT_DATA.registerButtonUrl,
           rulesButtonText: parsed.rulesButtonText || parsed.rulesButton?.text || DEFAULT_EVENT_DATA.rulesButtonText,
-          rulesButtonUrl: parsed.rulesButtonUrl || parsed.rulesButton?.url || DEFAULT_EVENT_DATA.rulesButtonUrl,
+          rulesButtonUrl: normalizeRulesButtonUrl(parsed.rulesButtonUrl || parsed.rulesButton?.url),
           infoItems: Array.isArray(parsed.infoItems) && parsed.infoItems.length > 0 ? parsed.infoItems : DEFAULT_EVENT_DATA.infoItems,
           processPhases: Array.isArray(parsed.processPhases) && parsed.processPhases.length > 0 ? parsed.processPhases : DEFAULT_EVENT_DATA.processPhases,
         };
