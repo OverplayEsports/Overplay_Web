@@ -103,11 +103,18 @@ function normalizeRulesButtonUrl(rawUrl?: string): string {
   return trimmed;
 }
 
+let eventCache: { data: EventData; at: number } | null = null;
+const EVENT_CACHE_TTL_MS = 60_000;
+
 /**
- * Obtiene la configuración del evento en tiempo real desde Supabase.
+ * Obtiene la configuración del evento en tiempo real desde Supabase (con caché breve en memoria).
  * Si falla o no existe, devuelve DEFAULT_EVENT_DATA como fallback.
  */
 export async function fetchEventData(): Promise<EventData> {
+  if (eventCache && Date.now() - eventCache.at < EVENT_CACHE_TTL_MS) {
+    return eventCache.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("team_groups")
@@ -118,7 +125,7 @@ export async function fetchEventData(): Promise<EventData> {
     if (!error && data?.description) {
       const parsed = typeof data.description === "string" ? JSON.parse(data.description) : data.description;
       if (parsed && typeof parsed === "object") {
-        return {
+        const result: EventData = {
           id: parsed.id || DEFAULT_EVENT_DATA.id,
           statusBadge: parsed.statusBadge || DEFAULT_EVENT_DATA.statusBadge,
           titlePrefix: parsed.titlePrefix || DEFAULT_EVENT_DATA.titlePrefix,
@@ -134,6 +141,8 @@ export async function fetchEventData(): Promise<EventData> {
           infoItems: Array.isArray(parsed.infoItems) && parsed.infoItems.length > 0 ? parsed.infoItems : DEFAULT_EVENT_DATA.infoItems,
           processPhases: Array.isArray(parsed.processPhases) && parsed.processPhases.length > 0 ? parsed.processPhases : DEFAULT_EVENT_DATA.processPhases,
         };
+        eventCache = { data: result, at: Date.now() };
+        return result;
       }
     }
   } catch (err) {

@@ -146,6 +146,8 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
               <img
                 src={article.image}
                 alt={article.title}
+                decoding="async"
+                fetchPriority="high"
                 className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#08080c] via-[#08080c]/50 to-transparent" />
@@ -244,6 +246,7 @@ export function NewsDetailPage({ articleId }: NewsDetailPageProps) {
                           src={imgUrl}
                           alt={`Imagen adjunta ${i + 1}`}
                           loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover/img:scale-105"
                         />
                       </div>

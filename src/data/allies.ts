@@ -58,11 +58,17 @@ export const ALLIES: Ally[] = [
   },
 ];
 
+let alliesCache: { data: Ally[]; at: number } | null = null;
+const ALLIES_CACHE_TTL_MS = 60_000;
+
 /**
- * Obtiene la lista de aliados y creadores desde Supabase.
+ * Obtiene la lista de aliados y creadores desde Supabase (con caché breve en memoria).
  * Si falla o no existe, devuelve los datos locales como fallback.
  */
 export async function fetchAlliesData(): Promise<Ally[]> {
+  if (alliesCache && Date.now() - alliesCache.at < ALLIES_CACHE_TTL_MS) {
+    return alliesCache.data;
+  }
   try {
     const { data, error } = await supabase
       .from("team_groups")
@@ -100,6 +106,7 @@ export async function fetchAlliesData(): Promise<Ally[]> {
         });
 
         if (allies.length > 0) {
+          alliesCache = { data: allies, at: Date.now() };
           return allies;
         }
       }

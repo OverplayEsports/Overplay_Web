@@ -430,7 +430,15 @@ export function getWordPressEndpoints(inputUrl: string): string[] {
  * Si hay una URL de WordPress configurada, consulta la API REST.
  * Si falla la conexión o no hay datos, devuelve los datos de reserva (FALLBACK_NEWS_ITEMS).
  */
+let newsCache: { key: string; data: NewsItem[]; at: number } | null = null;
+const NEWS_CACHE_TTL_MS = 60_000;
+
 export async function fetchNews(customWpUrl?: string): Promise<NewsItem[]> {
+  const cacheKey = customWpUrl || "__default__";
+  if (newsCache && newsCache.key === cacheKey && Date.now() - newsCache.at < NEWS_CACHE_TTL_MS) {
+    return newsCache.data;
+  }
+
   let wpUrlFromSupabase: string | undefined = undefined;
 
   try {
@@ -443,7 +451,7 @@ export async function fetchNews(customWpUrl?: string): Promise<NewsItem[]> {
     if (!newsErr && newsConfig?.description) {
       const parsed = typeof newsConfig.description === "string" ? JSON.parse(newsConfig.description) : newsConfig.description;
       if (parsed && Array.isArray(parsed.news) && parsed.news.length > 0) {
-        return parsed.news.map((item: any) => ({
+        const mapped: NewsItem[] = parsed.news.map((item: any) => ({
           id: item.id || `news-${Date.now()}`,
           category: item.category || "overwatch",
           title: item.title || "Noticia Overplay",
@@ -457,6 +465,8 @@ export async function fetchNews(customWpUrl?: string): Promise<NewsItem[]> {
           attachedImages: Array.isArray(item.attachedImages) ? item.attachedImages : [],
           isHtml: Boolean(item.isHtml),
         }));
+        newsCache = { key: cacheKey, data: mapped, at: Date.now() };
+        return mapped;
       }
       if (parsed && typeof parsed.wordpressUrl === "string" && parsed.wordpressUrl.trim()) {
         wpUrlFromSupabase = parsed.wordpressUrl.trim();

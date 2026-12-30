@@ -38,6 +38,7 @@ function AllyCard({ ally }: { ally: Ally }) {
             onError={() => setImgError(true)}
             className="h-full w-full object-cover object-top"
             loading="lazy"
+            decoding="async"
           />
         ) : (
           <div

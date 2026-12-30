@@ -101,6 +101,7 @@ function MemberCard({ member, accent }: { member: TeamGroup["members"][number]; 
               onError={() => setImgError(true)}
               className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div
@@ -236,6 +237,7 @@ function ChampionCard({ champion }: { champion: PastChampion }) {
               onError={() => setImgError(true)}
               className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div

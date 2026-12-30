@@ -158,6 +158,7 @@ serve(async (req) => {
         Key: key,
         Body: bytes,
         ContentType: file.type || "application/octet-stream",
+        CacheControl: "public, max-age=31536000, immutable",
       })
     );
 

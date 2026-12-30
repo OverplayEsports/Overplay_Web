@@ -58,6 +58,7 @@ function PlayerCard({ player }: { player: Player }) {
               onError={() => setImgError(true)}
               className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div
@@ -114,6 +115,7 @@ function PlayerCard({ player }: { player: Player }) {
                       }}
                       className="h-full w-full rounded-lg object-cover"
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                 ))}

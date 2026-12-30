@@ -109,17 +109,32 @@ export const DEFAULT_CTA_DATA: CtaData = {
   bannerImage: "/images/tourney-banner.jpg",
 };
 
-/** Obtener configuración de Hero y Clips del Home desde Supabase */
+const MEMORY_CACHE_TTL_MS = 60_000;
+let heroCache: { data: HeroData; at: number } | null = null;
+let tickerCache: { data: string[]; at: number } | null = null;
+let ctaCache: { data: CtaData; at: number } | null = null;
+
+/** Obtener configuración de Hero y Clips del Home desde Supabase (en paralelo y con caché en memoria) */
 export async function fetchHeroData(): Promise<HeroData> {
+  if (heroCache && Date.now() - heroCache.at < MEMORY_CACHE_TTL_MS) {
+    return heroCache.data;
+  }
+
   try {
     let heroObj = { ...DEFAULT_HERO_DATA };
 
-    // 1. Cargar configuración base de Hero
-    const { data, error } = await supabase
-      .from("team_groups")
-      .select("description")
-      .eq("id", "config_hero")
-      .maybeSingle();
+    const [{ data, error }, { data: clipsData }] = await Promise.all([
+      supabase
+        .from("team_groups")
+        .select("description")
+        .eq("id", "config_hero")
+        .maybeSingle(),
+      supabase
+        .from("team_groups")
+        .select("description")
+        .eq("id", "config_home_clips")
+        .maybeSingle(),
+    ]);
 
     if (!error && data?.description) {
       const parsed = JSON.parse(data.description);
@@ -127,13 +142,6 @@ export async function fetchHeroData(): Promise<HeroData> {
         heroObj = { ...heroObj, ...parsed.hero };
       }
     }
-
-    // 2. Cargar configuración dedicada de Clips del Home si existe
-    const { data: clipsData } = await supabase
-      .from("team_groups")
-      .select("description")
-      .eq("id", "config_home_clips")
-      .maybeSingle();
 
     if (clipsData?.description) {
       try {
@@ -147,6 +155,7 @@ export async function fetchHeroData(): Promise<HeroData> {
       }
     }
 
+    heroCache = { data: heroObj, at: Date.now() };
     return heroObj;
   } catch (err) {
     console.warn("[Hero] Usando datos locales:", err);
@@ -156,6 +165,10 @@ export async function fetchHeroData(): Promise<HeroData> {
 
 /** Obtener titulares de Display Deslizante desde Supabase */
 export async function fetchTickerData(): Promise<string[]> {
+  if (tickerCache && Date.now() - tickerCache.at < MEMORY_CACHE_TTL_MS) {
+    return tickerCache.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("team_groups")
@@ -166,6 +179,7 @@ export async function fetchTickerData(): Promise<string[]> {
     if (!error && data?.description) {
       const parsed = JSON.parse(data.description);
       if (parsed && parsed.ticker && Array.isArray(parsed.ticker.items) && parsed.ticker.items.length > 0) {
+        tickerCache = { data: parsed.ticker.items, at: Date.now() };
         return parsed.ticker.items;
       }
     }
@@ -177,6 +191,10 @@ export async function fetchTickerData(): Promise<string[]> {
 
 /** Obtener configuración de Recuadro CTA desde Supabase */
 export async function fetchCtaData(): Promise<CtaData> {
+  if (ctaCache && Date.now() - ctaCache.at < MEMORY_CACHE_TTL_MS) {
+    return ctaCache.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("team_groups")
@@ -187,7 +205,9 @@ export async function fetchCtaData(): Promise<CtaData> {
     if (!error && data?.description) {
       const parsed = JSON.parse(data.description);
       if (parsed && parsed.cta) {
-        return { ...DEFAULT_CTA_DATA, ...parsed.cta };
+        const merged = { ...DEFAULT_CTA_DATA, ...parsed.cta };
+        ctaCache = { data: merged, at: Date.now() };
+        return merged;
       }
     }
   } catch (err) {

@@ -168,6 +168,7 @@ export function Hero() {
           className="h-full w-full scale-105 object-cover opacity-55 motion-safe:animate-kenburns"
           loading="eager"
           decoding="async"
+          fetchPriority="high"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050506]/85 via-[#050506]/45 to-[#050506]" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#050506]/80 via-transparent to-[#050506]/60" />
@@ -293,6 +294,8 @@ export function Hero() {
                     ref={videoRef}
                     key={hero.clipVideoUrl}
                     src={hero.clipVideoUrl}
+                    poster={hero.backgroundImage || "/images/hero-bg.jpg"}
+                    preload="metadata"
                     loop
                     playsInline
                     className="h-full w-full object-cover"
